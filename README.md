@@ -1,4 +1,38 @@
-# Evidence-guided virtual biomedical cohorts
+# Scientific Agents as Generative Model Designers for Biomedical Data Synthesis
+
+**[Open the replication repository](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact)** · [Download the code](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/archive/refs/heads/kdd-artifact.zip) · [View the verified run](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/actions/runs/49325670339)
+
+How should a scientific agent pair measurements when studies report them separately? Our experiments follow a modeling decision from survey summaries and published evidence to an executable sampler, then test whether the relationship helps answer a medical question.
+
+![A single draft edited into three candidate models for screening and regression](https://raw.githubusercontent.com/ziwang11112/evidence-guided-virtual-cohorts-2026/cf898f08fadc469581b5e9ab807d5dc0f2557bfe/docs/agent-design.png)
+
+*The same evidence led to three candidate programs. In this example the retuned factors gave the closest screening estimate, while the rank swaps gave the closest regression estimates.*
+
+### Run the paper's main experiments
+
+Use Python 3.12 in a fresh environment. The dedicated `kdd-artifact` branch contains a standalone, offline replication package. It has a separate history from the development archive.
+
+```sh
+git clone --single-branch --branch kdd-artifact --depth 1 https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026.git biomedical-synthesis
+cd biomedical-synthesis
+python -m pip install -r requirements.txt
+python -B reproduce.py --all
+```
+
+| Question | Start here |
+|---|---|
+| How did the agent link measurements? | [60-field worked example](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/examples) |
+| Why can a threshold change reverse the result? | [NHANES screening and regression](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/studies/nhanes) |
+| Does a different research priority change the model? | [Editing and selection](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/studies/adaptation) |
+| How well do the records represent access to care? | [NHIS analysis](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/studies/nhis) |
+
+The [replication guide](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/kdd-artifact/docs/replication.md) distinguishes the executable example from aggregate replays. No model key or participant records are needed. [Fixed replication snapshot](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/cf898f08fadc469581b5e9ab807d5dc0f2557bfe).
+
+---
+
+<details>
+<summary>Development archive · previous manuscripts and experiments through v0.55</summary>
+
 
 **Same Evidence, Different Estimates: How Modeling Choices Shape Analyses of Agent-Generated Biomedical Data**
 
@@ -108,3 +142,6 @@ This revision completes the statistical comparator results, makes dispersion and
 | Which results extend to other requests? | Figure 6 reports the [glycemia and lipid tests](biomedical_research/virtual_cohort_system/reports/evidence_use_cross_task_2026-11-05/RESULTS.md). Figure S4 and Table S7 report the earlier prospective wave and its stopping rule. |
 
 [Manuscript history](biomedical_research/virtual_cohort_system/manuscript/README.md) · [Sampling worker](biomedical_research/virtual_cohort_system/cohort_harness/execution.py) · [Declared-statistic checks](biomedical_research/virtual_cohort_system/cohort_harness/semantic_feedback_v1.py) · [Current research focus](biomedical_research/virtual_cohort_system/docs/CURRENT_RESEARCH_FOCUS.md) · [Lipid pair diagnostic](biomedical_research/virtual_cohort_system/manuscript/Q5_LIPID_ORDER_POST_HOC_v19.md) · [Archived v0.18 review guide](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/ec07b03ea20745f731a4cd347d44808e9b803686/REVIEW_GUIDE.md) · [Dataset exposure registry](biomedical_research/virtual_cohort_system/docs/DATASET_EXPOSURE_REGISTRY.md).
+
+
+</details>
