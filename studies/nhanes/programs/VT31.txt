@@ -1,0 +1,371 @@
+def generate(observed, spec, seed):
+    import numpy as np
+    import pandas as pd
+    import json
+
+    # Evidence A: supplied 2013-14 public-file complete-case summary, not a
+    # journal table. Six columns are M20,M40,M60,F20,F40,F60 (20-year bands).
+    # These are unweighted means/sample SDs and percentages, including eligible
+    # pregnancies. There are NO 2015-16 estimates or joint records in the packet.
+    # Transporting these margins and the relative group sizes to the requested
+    # site is an assumption, not an estimate of a between-cycle change.
+    site = spec["site"]
+    if site != "NHANES 2015–16, unweighted complete examinations":
+        raise ValueError("Unsupported site")
+    n = int(spec["n"])
+    rng = np.random.default_rng(seed)
+
+    columns = """RIDAGEYR RIAGENDR RIDRETH3 DMDEDUC2 SMQ020 PAQ605 PAQ620
+    PAQ635 PAQ650 PAQ665 MCQ010 MCQ160A MCQ160N MCQ160B MCQ160C MCQ160D
+    MCQ160E MCQ160F MCQ160G MCQ160M MCQ160K MCQ160L MCQ160O MCQ220
+    BPQ020 DIQ010 BMXBMI BMXWAIST BMXHT BMXWT BMXARMC SBP DBP BPXPLS
+    LBXTC LBDHDD LBXGH LBXWBCSI LBXRBCSI LBXHGB LBXMCVSI LBXRDW
+    LBXPLTSI LBXMPSI LBXSAL LBXSAPSI LBXSASSI LBXSATSI LBXSBU LBXSCA
+    LBXSCR LBXSGL LBXSGTSI LBXSIR LBXSKSI LBXSNASI LBXSPH LBXSTB
+    LBXSTR LBXSUA""".split()
+
+    # All continuous units follow A: anthropometry kg/m2, cm, kg; BP mm Hg,
+    # pulse/min; lipids/glucose/BUN/calcium/phosphorus/urate/bilirubin mg/dL;
+    # HbA1c %, WBC/platelets 1000/uL, RBC million/uL, Hb/albumin g/dL,
+    # MCV/MPV fL, RDW %, enzymes U/L (AP IU/L), iron ug/dL,
+    # sodium/potassium mmol/L, creatinine mg/dL.
+    text = """
+RIDAGEYR 29.273,5.703|49.301,5.712|67.54,5.391|29.66,5.867|48.922,5.72|67.434,5.264
+BMXBMI 27.91,6.191|28.71,5.679|28.676,5.609|28.545,7.774|29.998,7.824|29.544,6.53
+BMXWAIST 96.059,15.936|101.419,14.804|104.549,14.965|94.062,17.658|98.612,17.361|99.823,14.166
+BMXHT 175.965,7.565|174.928,7.84|172.777,7.563|162.148,6.885|161.358,6.821|158.478,6.815
+BMXWT 86.648,21.103|88.181,20.086|85.925,19.305|75.269,22.011|78.264,21.752|74.306,17.311
+BMXARMC 34.303,4.717|34.475,4.403|33.169,4.271|31.867,5.753|32.748,5.583|32.229,5.135
+SBP 118.414,11.162|123.362,14.771|131.926,17.597|110.705,10.903|119.937,15.734|131.903,19.169
+DBP 68.528,12.038|74.655,11.092|69.224,13.26|66.808,10.476|71.558,10.355|67.152,14.155
+BPXPLS 72.003,11.129|71.48,11.829|68.615,11.083|76.79,11.511|73.424,11.117|71.275,11.524
+LBXTC 181.65,38.397|196.08,40.339|180.256,42.654|178.851,36.619|199.386,40.49|198.985,39.774
+LBDHDD 46.464,12.578|48.287,14.967|48.389,14.563|55.309,15.269|57.855,16.399|59.645,16.618
+LBXGH 5.285,0.448|5.88,1.249|6.108,1.132|5.279,0.653|5.799,1.243|6.074,1.19
+LBXWBCSI 7.369,2.089|7.141,2.233|7.122,2.037|7.839,2.434|7.292,2.297|6.957,2.058
+LBXRBCSI 5.048,0.377|4.904,0.451|4.732,0.491|4.46,0.382|4.474,0.395|4.432,0.417
+LBXHGB 15.242,1.054|14.924,1.271|14.491,1.386|13.15,1.177|13.233,1.331|13.307,1.16
+LBXMCVSI 88.692,4.695|89.626,5.589|90.639,5.35|87.874,6.213|88.41,6.944|89.642,6.052
+LBXRDW 13.283,0.711|13.504,0.982|13.83,1.006|13.68,1.494|13.934,1.635|13.902,1.116
+LBXPLTSI 227.324,53.982|221.86,54.48|208.628,53.79|257.709,59.664|252.146,61.154|239.17,59.523
+LBXMPSI 8.483,0.944|8.433,0.945|8.443,0.903|8.488,0.944|8.537,0.944|8.464,0.942
+LBXSAL 4.507,0.281|4.324,0.299|4.233,0.31|4.181,0.35|4.159,0.314|4.168,0.298
+LBXSAPSI 63.671,19.125|65.967,21.641|66.573,24.405|61.74,36.109|68.183,28.808|72.366,25.459
+LBXSASSI 28.465,34.187|27.903,18.627|25.67,10.476|22.332,15.417|24.289,16.441|24.643,10.259
+LBXSATSI 31.623,24.251|31.268,28.291|24.188,10.372|20.931,17.534|22.571,16.774|21.359,11.905
+LBXSBU 12.31,3.893|13.747,5.766|16.223,7.605|10.067,3.241|11.899,4.766|14.832,5.601
+LBXSCA 9.562,0.322|9.441,0.338|9.464,0.364|9.369,0.375|9.411,0.38|9.523,0.375
+LBXSCR 0.961,0.186|1.022,0.656|1.142,0.635|0.713,0.135|0.764,0.314|0.848,0.357
+LBXSGL 92.161,19.024|111.638,50.075|114.287,43.893|91.428,20.32|105.377,50.174|112.904,46.52
+LBXSGTSI 28.593,35.651|36.388,48.84|28.02,25.507|20.646,35.303|29.124,63.234|27.227,34.014
+LBXSIR 93.934,35.671|91.852,37.52|88.737,33.482|79.375,39.591|75.292,35.594|77.497,28.356
+LBXSKSI 4.001,0.312|4.056,0.329|4.156,0.397|3.915,0.303|3.956,0.335|4.032,0.384
+LBXSNASI 139.955,2.035|139.604,2.234|140.07,2.214|139.163,1.922|139.698,2.354|140.043,2.433
+LBXSPH 3.833,0.591|3.718,0.585|3.612,0.559|3.879,0.581|3.893,0.562|3.957,0.526
+LBXSTB 0.742,0.372|0.711,0.375|0.706,0.321|0.557,0.252|0.559,0.245|0.592,0.251
+LBXSTR 160.372,162.369|179.407,135.114|160.646,109.774|119.593,85.082|138.88,86.092|155.222,108.323
+LBXSUA 6.055,1.209|5.921,1.317|6.064,1.317|4.54,1.07|4.774,1.171|5.182,1.377
+"""
+    moments = {}
+    for line in text.strip().splitlines():
+        key, values = line.split()
+        moments[key] = np.array([
+            [float(v) for v in pair.split(",")] for pair in values.split("|")
+        ])
+
+    binary_text = """
+SMQ020 45.6 48.44 61.88 30.57 37.82 39.56
+PAQ605 31.99 28.84 19.71 14.73 11.62 7.21
+PAQ620 44.3 35.78 31.68 38.24 28.18 24.4
+PAQ635 32.64 28.3 22.84 26.73 22.5 18.3
+PAQ650 45.21 24.9 10.13 27.6 18.91 10.35
+PAQ665 43.65 42.31 41.44 43.56 45.86 41.4
+MCQ010 16.19 10.07 10.13 18.69 16.81 17.38
+MCQ160A 5.31 17.28 38.49 6.68 28.68 55.82
+MCQ160N 1.55 5.17 10.87 0 1.73 3.33
+MCQ160B 0.26 1.5 5.71 0.12 2.6 4.44
+MCQ160C 0.13 3.27 9.94 0.62 1.24 5.91
+MCQ160D 0.52 1.36 5.34 0.25 1.61 3.33
+MCQ160E 0.52 3.13 10.5 0.5 1.85 4.62
+MCQ160F 0.26 1.9 5.34 0.37 1.61 6.1
+MCQ160G 0.13 0.68 2.76 0.25 1.48 2.77
+MCQ160M 1.81 2.59 6.08 7.3 15.82 22
+MCQ160K 2.85 2.45 3.68 3.84 8.65 8.13
+MCQ160L 1.68 4.35 5.16 1.24 5.44 5.55
+MCQ160O 0.26 2.86 6.63 0.37 3.58 3.88
+MCQ220 0.91 4.49 18.42 3.71 7.79 18.3
+BPQ020 14.38 32.79 57.83 12.87 33.37 62.11
+DIQ010 1.04 12.65 25.97 2.1 11.74 21.26
+"""
+    probabilities = {}
+    for line in binary_text.strip().splitlines():
+        parts = line.split()
+        probabilities[parts[0]] = np.array(list(map(float, parts[1:]))) / 100
+
+    race = np.array([
+        [13.6,8.16,43.13,19.17,11.01,4.92],
+        [14.42,8.71,40.95,19.59,13.74,2.59],
+        [13.63,8.84,42.17,24.31,9.39,1.66],
+        [14.11,10.02,38.86,19.8,12.38,4.83],
+        [14.34,10.75,40.54,18.67,12.61,3.09],
+        [11.65,11.28,45.29,20.7,9.98,1.11]
+    ])
+    education = np.array([
+        [3.11,14.12,26.3,31.22,25.26],
+        [8.03,13.61,21.9,27.07,29.39],
+        [12.34,13.81,23.76,25.05,25.05],
+        [3.09,12.5,18.07,40.1,26.24],
+        [7.29,12.48,20.4,31.52,28.31],
+        [12.75,12.75,23.11,31.24,20.15]
+    ])
+
+    sizes = np.array([772,735,543,808,809,541], dtype=float)
+    expected = n * sizes / sizes.sum()
+    counts = np.floor(expected).astype(int)
+    for k in np.argsort(-(expected - counts))[:n - counts.sum()]:
+        counts[k] += 1
+    group = np.repeat(np.arange(6), counts)
+    rng.shuffle(group)
+    data = {c: np.zeros(n, dtype=float) for c in columns}
+
+    def standardize(x):
+        if len(x) < 2 or np.std(x) < 1e-12:
+            return np.zeros(len(x))
+        return (x - np.mean(x)) / np.std(x, ddof=1)
+
+    # The dependence model below is an explicit assumption: common latent
+    # adiposity, fitness, vascular, glycemic, hepatic, renal and blood-cell
+    # factors plus independent errors. It does not constrain a syndrome count
+    # or a fitted regression coefficient.
+    #
+    # B, Frontiers 2022 doi:10.3389/fnut.2022.899780 Table 1, shows that
+    # low HDL co-occurs with obesity and male sex in ages 20-60. Its raw,
+    # overlapping 2005-14 sample is not a calibration target here; the sign
+    # of the HDL/adiposity link is used, not its exact cross-tabulation.
+    # B, Flegal JAMA 2016 Table 3: current and former smoking have different
+    # adjusted obesity ORs. SMQ020 cannot distinguish them, so no published
+    # smoking OR is imposed. Education/adiposity links are weak assumptions.
+    # Race margins are retained without inventing race-specific lab effects.
+
+    for g in range(6):
+        ix = np.flatnonzero(group == g)
+        m = len(ix)
+        if not m:
+            continue
+        sex = 1 if g < 3 else 2
+        def noise():
+            return rng.normal(size=m)
+        def put(name, values):
+            data[name][ix] = values
+        def binary(name, score):
+            # Fixed marginal count, randomized latent rank. A's percentages
+            # have no standard errors; this is calibration, not uncertainty.
+            k = int(np.floor(probabilities[name][g] * m + 0.5))
+            out = np.zeros(m, dtype=int)
+            if k:
+                out[np.argsort(score)[-k:]] = 1
+            put(name, out)
+            return out
+
+        # Integer age: maximum-entropy distribution on the 20 integer ages,
+        # with the supplied mean and variance as moment targets.
+        start = [20,40,60][g % 3]
+        support = np.arange(start, start + 20)
+        am, ass = moments["RIDAGEYR"][g]
+        t = (support - am) / ass
+        features = np.column_stack((t, t*t))
+        target = np.array([0., 1.])
+        theta = np.zeros(2)
+        for _ in range(60):
+            logits = features @ theta
+            p = np.exp(logits - logits.max())
+            p /= p.sum()
+            fmean = p @ features
+            centered = features - fmean
+            cov = centered.T @ (p[:, None] * centered)
+            step = np.linalg.solve(cov + np.eye(2)*1e-9, target-fmean)
+            theta += np.clip(step, -1, 1)
+            if np.max(np.abs(fmean-target)) < 1e-10:
+                break
+        ages = rng.choice(support, size=m, p=p)
+        a = (ages - am) / ass
+        put("RIDAGEYR", ages)
+        put("RIAGENDR", np.full(m, sex))
+        put("RIDRETH3", rng.choice([1,2,3,4,6,7], m, p=race[g]/race[g].sum()))
+        edu = rng.choice(np.arange(1,6), m, p=education[g]/education[g].sum())
+        put("DMDEDUC2", edu)
+
+        adip0, fitness, social = noise(), noise(), noise()
+        smoke_factor, vascular, hepatic, renal = noise(), noise(), noise(), noise()
+        inflam, erythro, cells, iron, lipid = noise(), noise(), noise(), noise(), noise()
+        sm = binary("SMQ020", .8*smoke_factor + .2*social
+                    -.15*(edu-3) + .08*a + .55*noise())
+        activities = {}
+        for name in ["PAQ605","PAQ620","PAQ635","PAQ650","PAQ665"]:
+            work = name in ("PAQ605","PAQ620")
+            score = (.6*fitness - .18*adip0 - .10*a
+                     + (-.18 if work else .12)*(edu-3) + .8*noise())
+            activities[name] = binary(name, score)
+        vigorous = activities["PAQ650"]
+        adip = standardize(adip0 - .16*vigorous
+                           - (.09 if sex == 2 else .025)*(edu-3)
+                           + .05*a)
+        gly = standardize(.38*adip + .16*a + .86*noise())
+        # A shared right-tail component permits diabetic glucose/HbA1c
+        # outliers without assuming that diagnosis equals a lab threshold.
+        gly = standardize(gly + rng.binomial(1, .055, m)*rng.gamma(2., .9, m))
+        bp = standardize(.32*adip + .23*a + .65*vascular + .6*noise())
+        liver = standardize(.25*adip + .15*sm + .85*hepatic)
+        kidney = standardize(.18*a + .18*gly + .9*renal)
+
+        binary("BPQ020", .75*bp + .2*a + .65*noise())
+        binary("DIQ010", .85*gly + .2*a + .6*noise())
+        for name in list(probabilities)[6:]:
+            if name in ("BPQ020", "DIQ010"):
+                continue
+            if name == "MCQ010":
+                score = .3*inflam + .18*sm + .12*adip + noise()
+            elif name == "MCQ160A":
+                score = .4*a + .25*adip + .2*inflam + noise()
+            elif name == "MCQ160N":
+                score = .35*adip + .35*kidney + .2*a + noise()
+            elif name in ("MCQ160B","MCQ160C","MCQ160D","MCQ160E","MCQ160F"):
+                score = .6*vascular + .3*bp + .25*sm + .25*a + noise()
+            elif name in ("MCQ160G","MCQ160K","MCQ160O"):
+                score = .8*smoke_factor + .5*sm + .25*inflam + .15*a + noise()
+            elif name == "MCQ160L":
+                score = .7*liver + .2*adip + noise()
+            elif name == "MCQ220":
+                score = .4*a + .2*sm + noise()
+            else:
+                score = .15*inflam + .15*a + noise()
+            binary(name, score)
+
+        # Marginal families: centered normal for near-symmetric measurements;
+        # shifted lognormal for positive/skewed measurements. Shape and scale
+        # are fit to within-group sample moments. Bounded values are clipped
+        # only for physiological safety, so some final moments can differ.
+        def measurement(name, score, lower=None, upper=None, skew=False):
+            mu, sd = moments[name][g]
+            z = standardize(np.asarray(score))
+            if m < 3 or np.std(z) < 1e-10:
+                y = np.full(m, mu)
+            elif skew:
+                floor = 0. if lower is None else lower
+                cv = sd / (mu-floor)
+                lo, hi = 0., 8.
+                for _ in range(45):
+                    shape = (lo+hi)/2
+                    v = np.exp(np.clip(shape*(z-z.max()), -700, 0))
+                    ratio = np.std(v, ddof=1) / max(v.mean(), 1e-300)
+                    if ratio < cv:
+                        lo = shape
+                    else:
+                        hi = shape
+                v = np.exp(np.clip(((lo+hi)/2)*(z-z.max()), -700, 0))
+                y = floor + (mu-floor)*v/v.mean()
+            else:
+                y = mu + sd*z
+            if lower is not None:
+                y = np.maximum(y, lower)
+            if upper is not None:
+                y = np.minimum(y, upper)
+            put(name, y)
+            return y
+
+        bmi = measurement("BMXBMI", adip, 12., 85., True)
+        height = measurement("BMXHT", .08*social-.12*a+noise(), 130., 210.)
+        # Identity takes priority over separately fitting weight's margin:
+        # no BMI/height/weight triplets with inconsistent units or geometry.
+        weight = bmi * (height/100.)**2
+        put("BMXWT", weight)
+        measurement("BMXWAIST", .91*adip+.15*standardize(height)+.36*noise(),
+                    48., 190.)
+        measurement("BMXARMC", .87*adip+.12*standardize(height)+.45*noise(),
+                    16., 65.)
+        sbp = measurement("SBP", bp, 75., 260.)
+        dbp = measurement("DBP", .45*bp+.12*adip-.1*a+.8*noise(), 35., 145.)
+        sbp = np.maximum(sbp, dbp+15.)
+        # First-three-reading averages; readings are assumed even mm Hg.
+        put("SBP", np.round(sbp*1.5)/1.5)
+        put("DBP", np.round(dbp*1.5)/1.5)
+        pulse = measurement("BPXPLS", .18*adip-.22*fitness+.15*sm+.9*noise(),
+                            38., 150.)
+        put("BPXPLS", 2*np.round(pulse/2))
+
+        measurement("LBXTC", .2*adip+.65*lipid+.7*noise(), 75., 450.)
+        hdl = measurement("LBDHDD", -.38*adip+.15*fitness-.12*sm+.88*noise(),
+                          12., 150., True)
+        # Total cholesterol must exceed its HDL component.
+        put("LBXTC", np.maximum(data["LBXTC"][ix], hdl+25.))
+        measurement("LBXGH", gly, 3.5, 18., True)
+        measurement("LBXSGL", .86*gly+.12*adip+.48*noise(), 40., 850., True)
+        measurement("LBXSTR", .37*adip+.28*gly-.22*standardize(hdl)
+                    +.36*lipid+.7*noise(), 15., 2200., True)
+        measurement("LBXWBCSI", .25*adip+.25*sm+.45*inflam+.78*noise(),
+                    1.5, 35., True)
+        rbc_score = standardize(.86*erythro+.12*sm-.15*kidney+.4*noise())
+        mcv_score = standardize(-.18*erythro+.18*sm+.25*hepatic+.3*iron+.85*noise())
+        rbc = measurement("LBXRBCSI", rbc_score, 2.4, 7.)
+        mcv = measurement("LBXMCVSI", mcv_score, 60., 120.)
+        # Hb is tied to hematocrit (RBC*MCV/10); MCHC approximately 30-37
+        # g/dL. The last constraint may supersede a target marginal moment.
+        hb = measurement("LBXHGB", .87*rbc_score+.45*mcv_score+.13*noise(),
+                         7., 20.)
+        hct = rbc*mcv/10.
+        put("LBXHGB", np.clip(hb, .285*hct, .375*hct))
+        measurement("LBXRDW", -.3*iron-.23*erythro+.2*inflam+.85*noise(),
+                    10., 28., True)
+        plt = measurement("LBXPLTSI", .22*inflam-.12*hepatic+.9*cells,
+                          35., 800., True)
+        measurement("LBXMPSI", -.3*standardize(plt)+.9*noise(), 5., 14.)
+        alb = measurement("LBXSAL", -.18*inflam-.16*kidney+.12*erythro+.9*noise(),
+                          2.3, 5.7)
+        measurement("LBXSAPSI", .22*liver+.12*adip+.85*noise(), 15., 650., True)
+        measurement("LBXSASSI", .75*liver+.6*noise(), 6., 1500., True)
+        measurement("LBXSATSI", .8*liver+.2*adip+.55*noise(), 4., 1500., True)
+        measurement("LBXSGTSI", .7*liver+.2*sm+.65*noise(), 3., 1800., True)
+        measurement("LBXSBU", .65*kidney+.15*a+.7*noise(), 2., 120., True)
+        measurement("LBXSCR", .8*kidney+.18*standardize(height)+.55*noise(),
+                    .25, 12., True)
+        measurement("LBXSCA", .35*standardize(alb)+.9*noise(), 7., 12.5)
+        measurement("LBXSIR", .65*iron+.15*erythro+.7*noise(), 5., 350., True)
+        measurement("LBXSKSI", .22*kidney+.95*noise(), 2.7, 6.5)
+        measurement("LBXSNASI", -.12*gly+.97*noise(), 127., 151.)
+        measurement("LBXSPH", .18*kidney+.95*noise(), 1.8, 6.5)
+        measurement("LBXSTB", .25*hepatic+.2*erythro+.9*noise(), .08, 4., True)
+        measurement("LBXSUA", .35*adip+.35*kidney+.15*liver+.82*noise(),
+                    1.3, 14., True)
+
+    result = pd.DataFrame({c: data[c] for c in columns})
+    integer_columns = columns[:26] + ["BPXPLS"]
+    for c in integer_columns:
+        result[c] = np.rint(result[c]).astype(np.int64)
+    result.insert(0, "row_id", np.arange(n, dtype=np.int64))
+
+    # Actual post-construction checks against A, in native units, by the same
+    # sex/age groups. These are proxy-source checks for the requested site,
+    # not claims that a 2015-16 published table supplied these numbers.
+    # They deliberately include derived weight, whose margins were not forced.
+    checks = {}
+    names = ["M20","M40","M60","F20","F40","F60"]
+    for g, label in enumerate(names):
+        sex = 1 if g < 3 else 2
+        lower = [20,40,60][g % 3]
+        mask = ((result["RIAGENDR"] == sex)
+                & (result["RIDAGEYR"] >= lower)
+                & (result["RIDAGEYR"] < lower+20))
+        sub = result.loc[mask]
+        if len(sub) < 2:
+            continue
+        for field in ["BMXBMI", "BMXWT", "SBP", "LBDHDD", "LBXGH"]:
+            checks["A."+label+"."+field+".mean"] = [
+                float(moments[field][g, 0]), float(sub[field].mean())]
+        for field in ["BMXBMI", "LBXGH"]:
+            checks["A."+label+"."+field+".SD"] = [
+                float(moments[field][g, 1]), float(sub[field].std(ddof=1))]
+        for field in ["SMQ020", "PAQ650"]:
+            checks["A."+label+"."+field+".pct"] = [
+                float(100*probabilities[field][g]), float(100*sub[field].mean())]
+    print("EVIDENCE=" + json.dumps(checks, separators=(",", ":"), allow_nan=False))
+    return result

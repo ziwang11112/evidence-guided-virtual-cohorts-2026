@@ -1,0 +1,376 @@
+import numpy as np
+import pandas as pd
+
+
+def generate(observed, spec, seed):
+    rng = np.random.default_rng(seed)
+    n = int(spec["n"])
+    columns = """RIDAGEYR RIAGENDR RIDRETH3 DMDEDUC2 SMQ020 PAQ605 PAQ620
+PAQ635 PAQ650 PAQ665 MCQ010 MCQ160A MCQ160N MCQ160B MCQ160C
+MCQ160D MCQ160E MCQ160F MCQ160G MCQ160M MCQ160K MCQ160L
+MCQ160O MCQ220 BPQ020 DIQ010 BMXBMI BMXWAIST BMXHT BMXWT
+BMXARMC SBP DBP BPXPLS LBXTC LBDHDD LBXGH LBXWBCSI LBXRBCSI
+LBXHGB LBXMCVSI LBXRDW LBXPLTSI LBXMPSI LBXSAL LBXSAPSI
+LBXSASSI LBXSATSI LBXSBU LBXSCA LBXSCR LBXSGL LBXSGTSI
+LBXSIR LBXSKSI LBXSNASI LBXSPH LBXSTB LBXSTR LBXSUA""".split()
+    if n == 0:
+        return pd.DataFrame({
+            c: pd.Series(dtype="int64" if c in ["row_id"] + columns[:26]
+                         else "float64")
+            for c in ["row_id"] + columns
+        })
+
+    # Reference moments are from the supplied prior-cycle complete cases.
+    # The evidence does not identify a next-cycle shift.
+    stats_text = """
+BMXBMI 27.91 6.191 28.71 5.679 28.676 5.609 28.545 7.774 29.998 7.824 29.544 6.53
+BMXWAIST 96.059 15.936 101.419 14.804 104.549 14.965 94.062 17.658 98.612 17.361 99.823 14.166
+BMXHT 175.965 7.565 174.928 7.84 172.777 7.563 162.148 6.885 161.358 6.821 158.478 6.815
+BMXWT 86.648 21.103 88.181 20.086 85.925 19.305 75.269 22.011 78.264 21.752 74.306 17.311
+BMXARMC 34.303 4.717 34.475 4.403 33.169 4.271 31.867 5.753 32.748 5.583 32.229 5.135
+SBP 118.414 11.162 123.362 14.771 131.926 17.597 110.705 10.903 119.937 15.734 131.903 19.169
+DBP 68.528 12.038 74.655 11.092 69.224 13.26 66.808 10.476 71.558 10.355 67.152 14.155
+BPXPLS 72.003 11.129 71.48 11.829 68.615 11.083 76.79 11.511 73.424 11.117 71.275 11.524
+LBXTC 181.65 38.397 196.08 40.339 180.256 42.654 178.851 36.619 199.386 40.49 198.985 39.774
+LBDHDD 46.464 12.578 48.287 14.967 48.389 14.563 55.309 15.269 57.855 16.399 59.645 16.618
+LBXGH 5.285 0.448 5.88 1.249 6.108 1.132 5.279 0.653 5.799 1.243 6.074 1.19
+LBXWBCSI 7.369 2.089 7.141 2.233 7.122 2.037 7.839 2.434 7.292 2.297 6.957 2.058
+LBXRBCSI 5.048 0.377 4.904 0.451 4.732 0.491 4.46 0.382 4.474 0.395 4.432 0.417
+LBXHGB 15.242 1.054 14.924 1.271 14.491 1.386 13.15 1.177 13.233 1.331 13.307 1.16
+LBXMCVSI 88.692 4.695 89.626 5.589 90.639 5.35 87.874 6.213 88.41 6.944 89.642 6.052
+LBXRDW 13.283 0.711 13.504 0.982 13.83 1.006 13.68 1.494 13.934 1.635 13.902 1.116
+LBXPLTSI 227.324 53.982 221.86 54.48 208.628 53.79 257.709 59.664 252.146 61.154 239.17 59.523
+LBXMPSI 8.483 0.944 8.433 0.945 8.443 0.903 8.488 0.944 8.537 0.944 8.464 0.942
+LBXSAL 4.507 0.281 4.324 0.299 4.233 0.31 4.181 0.35 4.159 0.314 4.168 0.298
+LBXSAPSI 63.671 19.125 65.967 21.641 66.573 24.405 61.74 36.109 68.183 28.808 72.366 25.459
+LBXSASSI 28.465 34.187 27.903 18.627 25.67 10.476 22.332 15.417 24.289 16.441 24.643 10.259
+LBXSATSI 31.623 24.251 31.268 28.291 24.188 10.372 20.931 17.534 22.571 16.774 21.359 11.905
+LBXSBU 12.31 3.893 13.747 5.766 16.223 7.605 10.067 3.241 11.899 4.766 14.832 5.601
+LBXSCA 9.562 0.322 9.441 0.338 9.464 0.364 9.369 0.375 9.411 0.38 9.523 0.375
+LBXSCR 0.961 0.186 1.022 0.656 1.142 0.635 0.713 0.135 0.764 0.314 0.848 0.357
+LBXSGL 92.161 19.024 111.638 50.075 114.287 43.893 91.428 20.32 105.377 50.174 112.904 46.52
+LBXSGTSI 28.593 35.651 36.388 48.84 28.02 25.507 20.646 35.303 29.124 63.234 27.227 34.014
+LBXSIR 93.934 35.671 91.852 37.52 88.737 33.482 79.375 39.591 75.292 35.594 77.497 28.356
+LBXSKSI 4.001 0.312 4.056 0.329 4.156 0.397 3.915 0.303 3.956 0.335 4.032 0.384
+LBXSNASI 139.955 2.035 139.604 2.234 140.07 2.214 139.163 1.922 139.698 2.354 140.043 2.433
+LBXSPH 3.833 0.591 3.718 0.585 3.612 0.559 3.879 0.581 3.893 0.562 3.957 0.526
+LBXSTB 0.742 0.372 0.711 0.375 0.706 0.321 0.557 0.252 0.559 0.245 0.592 0.251
+LBXSTR 160.372 162.369 179.407 135.114 160.646 109.774 119.593 85.082 138.88 86.092 155.222 108.323
+LBXSUA 6.055 1.209 5.921 1.317 6.064 1.317 4.54 1.07 4.774 1.171 5.182 1.377
+"""
+    stats = {}
+    for line in stats_text.strip().splitlines():
+        parts = line.split()
+        stats[parts[0]] = np.array(
+            list(map(float, parts[1:]))).reshape(6, 2)
+
+    binary_text = """
+SMQ020 45.6 48.44 61.88 30.57 37.82 39.56
+PAQ605 31.99 28.84 19.71 14.73 11.62 7.21
+PAQ620 44.3 35.78 31.68 38.24 28.18 24.4
+PAQ635 32.64 28.3 22.84 26.73 22.5 18.3
+PAQ650 45.21 24.9 10.13 27.6 18.91 10.35
+PAQ665 43.65 42.31 41.44 43.56 45.86 41.4
+MCQ010 16.19 10.07 10.13 18.69 16.81 17.38
+MCQ160A 5.31 17.28 38.49 6.68 28.68 55.82
+MCQ160N 1.55 5.17 10.87 0 1.73 3.33
+MCQ160B 0.26 1.5 5.71 0.12 2.6 4.44
+MCQ160C 0.13 3.27 9.94 0.62 1.24 5.91
+MCQ160D 0.52 1.36 5.34 0.25 1.61 3.33
+MCQ160E 0.52 3.13 10.5 0.5 1.85 4.62
+MCQ160F 0.26 1.9 5.34 0.37 1.61 6.1
+MCQ160G 0.13 0.68 2.76 0.25 1.48 2.77
+MCQ160M 1.81 2.59 6.08 7.3 15.82 22
+MCQ160K 2.85 2.45 3.68 3.84 8.65 8.13
+MCQ160L 1.68 4.35 5.16 1.24 5.44 5.55
+MCQ160O 0.26 2.86 6.63 0.37 3.58 3.88
+MCQ220 0.91 4.49 18.42 3.71 7.79 18.3
+BPQ020 14.38 32.79 57.83 12.87 33.37 62.11
+DIQ010 1.04 12.65 25.97 2.1 11.74 21.26
+"""
+    rates = {}
+    for line in binary_text.strip().splitlines():
+        parts = line.split()
+        rates[parts[0]] = np.array(list(map(float, parts[1:]))) / 100
+
+    race_p = np.array([
+        [13.6, 8.16, 43.13, 19.17, 11.01, 4.92],
+        [14.42, 8.71, 40.95, 19.59, 13.74, 2.59],
+        [13.63, 8.84, 42.17, 24.31, 9.39, 1.66],
+        [14.11, 10.02, 38.86, 19.8, 12.38, 4.83],
+        [14.34, 10.75, 40.54, 18.67, 12.61, 3.09],
+        [11.65, 11.28, 45.29, 20.7, 9.98, 1.11]
+    ])
+    edu_p = np.array([
+        [3.11, 14.12, 26.3, 31.22, 25.26],
+        [8.03, 13.61, 21.9, 27.07, 29.39],
+        [12.34, 13.81, 23.76, 25.05, 25.05],
+        [3.09, 12.5, 18.07, 40.1, 26.24],
+        [7.29, 12.48, 20.4, 31.52, 28.31],
+        [12.75, 12.75, 23.11, 31.24, 20.15]
+    ])
+
+    def allocations(total, probabilities):
+        p = np.asarray(probabilities, dtype=float)
+        raw = total * p / p.sum()
+        counts = np.floor(raw).astype(int)
+        extra = int(total - counts.sum())
+        if extra:
+            counts[np.argsort(-(raw - counts), kind="stable")[:extra]] += 1
+        return counts
+
+    counts = allocations(n, [772, 735, 543, 808, 809, 541])
+    group = np.repeat(np.arange(6), counts)
+    rng.shuffle(group)
+    out = {c: np.zeros(n, dtype=float) for c in columns}
+    age_means = [29.273, 49.301, 67.54, 29.66, 48.922, 67.434]
+    age_sds = [5.703, 5.712, 5.391, 5.867, 5.72, 5.264]
+
+    for g in range(6):
+        idx = np.flatnonzero(group == g)
+        m = len(idx)
+        if not m:
+            continue
+
+        def normal():
+            return rng.normal(size=m)
+
+        def standard(x):
+            x = np.asarray(x, dtype=float)
+            sd = x.std(ddof=1) if m > 1 else 0.0
+            return (x - x.mean()) / sd if sd > 1e-12 else np.zeros(m)
+
+        def categorical(probs, codes, score):
+            category_counts = allocations(m, probs)
+            result = np.empty(m, dtype=int)
+            result[np.argsort(score, kind="stable")] = np.repeat(
+                codes, category_counts)
+            return result
+
+        def binary(name, score):
+            count = int(np.floor(m * rates[name][g] + 0.5))
+            result = np.zeros(m, dtype=int)
+            if count:
+                result[np.argsort(score, kind="stable")[-count:]] = 1
+            out[name][idx] = result
+            return result
+
+        def continuous(name, score, lower=None, upper=None, skew=False):
+            mean, sd = stats[name][g]
+            z = standard(score)
+            if skew:
+                floor = 0.0 if lower is None else lower
+                shape = np.sqrt(np.log1p(
+                    (sd / max(mean - floor, 0.01)) ** 2))
+                z = standard(np.exp(np.clip(shape * z, -12, 12)))
+            x = mean + sd * z
+            lo = -np.inf if lower is None else lower
+            hi = np.inf if upper is None else upper
+            for _ in range(10):
+                clipped = np.clip(x, lo, hi)
+                if np.allclose(clipped, x, rtol=0, atol=1e-10):
+                    break
+                x = mean + sd * standard(clipped)
+            x = np.clip(x, lo, hi)
+            out[name][idx] = x
+            return x
+
+        # Discrete maximum-entropy ages within each specified age band.
+        start = 20 + 20 * (g % 3)
+        ages = np.arange(start, start + 20)
+        a = (ages - (start + 9.5)) / 6
+        features = np.column_stack([a, a * a])
+        target_mean = (age_means[g] - (start + 9.5)) / 6
+        target = np.array([
+            target_mean, age_sds[g] ** 2 / 36 + target_mean ** 2
+        ])
+        theta = np.zeros(2)
+        for _ in range(30):
+            logits = features @ theta
+            p = np.exp(logits - logits.max())
+            p /= p.sum()
+            fitted = p @ features
+            centered = features - fitted
+            covariance = centered.T @ (centered * p[:, None])
+            step = np.linalg.solve(
+                covariance + np.eye(2) * 1e-10, target - fitted)
+            theta += np.clip(step, -1, 1)
+            if np.max(np.abs(target - fitted)) < 1e-10:
+                break
+        age = np.repeat(ages, allocations(m, p))
+        rng.shuffle(age)
+        az = standard(age)
+        out["RIDAGEYR"][idx] = age
+        out["RIAGENDR"][idx] = 1 if g < 3 else 2
+        out["RIDRETH3"][idx] = categorical(
+            race_p[g], [1, 2, 3, 4, 6, 7], normal())
+
+        # Latent dependence is a synthetic modeling assumption; the packet
+        # supplies marginal targets rather than a full joint distribution.
+        education = normal()
+        out["DMDEDUC2"][idx] = categorical(
+            edu_p[g], [1, 2, 3, 4, 5], education)
+        smoking = standard(-0.18 * education + normal())
+        binary("SMQ020", smoking)
+        activity = standard(0.15 * education + normal())
+        adiposity = standard(
+            normal() - (0.08 if g < 3 else 0.19) * education
+            - 0.12 * activity)
+        metabolic = standard(0.53 * adiposity + 0.85 * normal())
+        vascular = standard(0.32 * metabolic + 0.20 * az + normal())
+        respiratory = standard(0.52 * smoking + normal())
+        renal = standard(0.22 * metabolic + 0.18 * az + normal())
+        liver = standard(0.28 * metabolic + normal())
+        inflammation = standard(
+            0.25 * adiposity + 0.22 * smoking + normal())
+        glycemic = standard(0.48 * metabolic + 0.12 * az + normal())
+
+        work = standard(0.60 * activity - 0.15 * education + normal())
+        recreation = standard(0.60 * activity + 0.15 * education + normal())
+        binary("PAQ605", 0.8 * work - 0.15 * adiposity + 0.65 * normal())
+        binary("PAQ620", 0.7 * work + 0.72 * normal())
+        binary("PAQ635", 0.4 * activity - 0.12 * adiposity + normal())
+        binary("PAQ650",
+               0.8 * recreation - 0.25 * adiposity + 0.65 * normal())
+        binary("PAQ665", 0.65 * recreation + 0.76 * normal())
+
+        binary("MCQ010", 0.50 * respiratory + 0.15 * adiposity + normal())
+        binary("MCQ160A",
+               0.40 * adiposity + 0.30 * az - 0.18 * activity + normal())
+        binary("MCQ160N", 0.45 * renal + 0.30 * metabolic + normal())
+        cardiac = standard(0.8 * vascular + 0.30 * smoking + normal())
+        binary("MCQ160B", 0.80 * cardiac + 0.35 * renal + 0.60 * normal())
+        binary("MCQ160C", 0.90 * cardiac + 0.55 * normal())
+        binary("MCQ160D", 0.85 * cardiac + 0.65 * normal())
+        binary("MCQ160E", 0.95 * cardiac + 0.50 * normal())
+        binary("MCQ160F", 0.65 * vascular + 0.25 * cardiac + normal())
+        binary("MCQ160G", 0.90 * respiratory + 0.60 * normal())
+        binary("MCQ160M", 0.15 * adiposity + normal())
+        binary("MCQ160K", 0.75 * respiratory + 0.75 * normal())
+        binary("MCQ160L", 0.80 * liver + normal())
+        binary("MCQ160O", 0.95 * respiratory + 0.55 * normal())
+        binary("MCQ220", 0.25 * az + 0.18 * smoking + normal())
+        hypertension = binary(
+            "BPQ020", 0.65 * vascular + 0.35 * adiposity
+            + 0.25 * az + normal())
+        binary("DIQ010",
+               0.90 * glycemic + 0.20 * metabolic + 0.45 * normal())
+
+        bmi = continuous("BMXBMI", adiposity, 13, 85, True)
+        height = continuous(
+            "BMXHT", normal() - 0.06 * adiposity - 0.08 * az, 130, 210)
+        # Preserve the defining relationship rather than drawing weight
+        # independently of height and BMI.
+        out["BMXWT"][idx] = bmi * (height / 100) ** 2
+        continuous(
+            "BMXWAIST", 0.90 * adiposity + 0.12 * az + 0.40 * normal(),
+            48, 205, True)
+        continuous(
+            "BMXARMC", 0.86 * adiposity + 0.10 * standard(height)
+            + 0.46 * normal(), 16, 65, True)
+
+        pressure = standard(
+            0.45 * vascular + 0.25 * adiposity + 0.20 * az + normal())
+        sbp = continuous(
+            "SBP", pressure + 0.24 * normal() - 0.12 * hypertension,
+            78, 245)
+        dbp = continuous(
+            "DBP", 0.55 * pressure + 0.20 * adiposity
+            - 0.12 * az + 0.80 * normal(), 25, 140)
+        dbp = np.minimum(dbp, sbp - 12)
+        out["SBP"][idx] = np.round(sbp * 1.5) / 1.5
+        out["DBP"][idx] = np.round(dbp * 1.5) / 1.5
+        pulse = continuous(
+            "BPXPLS", 0.20 * adiposity - 0.20 * activity
+            + 0.15 * inflammation + normal(), 38, 150)
+        out["BPXPLS"][idx] = 2 * np.round(pulse / 2)
+
+        lipids = normal()
+        continuous(
+            "LBXTC", 0.65 * lipids + 0.20 * metabolic + 0.75 * normal(),
+            70, 450, True)
+        continuous(
+            "LBDHDD", -0.42 * adiposity - 0.18 * metabolic
+            + 0.15 * activity + 0.85 * normal(), 14, 150, True)
+        continuous("LBXGH", glycemic + 0.12 * normal(), 3.8, 18, True)
+        continuous(
+            "LBXSGL", 0.84 * glycemic + 0.54 * normal(), 40, 650, True)
+        continuous(
+            "LBXSTR", 0.42 * metabolic + 0.22 * lipids
+            + 0.22 * glycemic + 0.80 * normal(), 15, 3000, True)
+
+        continuous(
+            "LBXWBCSI", 0.65 * inflammation + 0.75 * normal(),
+            1.5, 28, True)
+        rbc_factor = normal()
+        mcv_factor = standard(
+            -0.22 * rbc_factor + 0.15 * smoking + normal())
+        rbc = continuous("LBXRBCSI", rbc_factor, 2.4, 7.2)
+        mcv = continuous("LBXMCVSI", mcv_factor, 58, 118)
+        hemoglobin = continuous(
+            "LBXHGB", 0.84 * standard(rbc) + 0.44 * standard(mcv)
+            + 0.30 * normal(), 7, 20)
+        continuous(
+            "LBXRDW", -0.30 * standard(hemoglobin) - 0.24 * mcv_factor
+            + 0.18 * inflammation + normal(), 10, 28, True)
+        platelet_factor = normal()
+        continuous(
+            "LBXPLTSI", 0.22 * inflammation + platelet_factor,
+            55, 750, True)
+        continuous(
+            "LBXMPSI", -0.35 * platelet_factor + normal(), 5.8, 13.5)
+        albumin = continuous(
+            "LBXSAL", -0.22 * inflammation - 0.10 * renal + normal(),
+            2.4, 5.7)
+        continuous(
+            "LBXSAPSI", 0.20 * liver + 0.16 * inflammation + normal(),
+            12, 650, True)
+        transaminase = standard(
+            0.75 * liver + 0.25 * metabolic + normal())
+        continuous(
+            "LBXSASSI", 0.85 * transaminase + 0.53 * normal(),
+            4, 1200, True)
+        continuous(
+            "LBXSATSI", 0.85 * transaminase + 0.18 * adiposity
+            + 0.48 * normal(), 3, 1200, True)
+        continuous(
+            "LBXSGTSI", 0.65 * liver + 0.20 * metabolic
+            + 0.22 * transaminase + 0.65 * normal(), 3, 2200, True)
+        continuous(
+            "LBXSBU", 0.64 * renal + 0.77 * normal(), 2, 100, True)
+        continuous(
+            "LBXSCR", 0.75 * renal + 0.18 * standard(height)
+            + 0.64 * normal(), 0.25, 10, True)
+        continuous(
+            "LBXSCA", 0.35 * standard(albumin) + 0.94 * normal(), 7.3, 12)
+        continuous(
+            "LBXSIR", 0.24 * standard(hemoglobin) - 0.18 * inflammation
+            + normal(), 8, 320, True)
+        continuous("LBXSKSI", 0.20 * renal + normal(), 2.6, 6.2)
+        continuous("LBXSNASI", -0.12 * glycemic + normal(), 125, 151)
+        continuous("LBXSPH", 0.12 * renal + normal(), 1.5, 6.5)
+        continuous(
+            "LBXSTB", 0.16 * transaminase + normal(), 0.08, 4, True)
+        continuous(
+            "LBXSUA", 0.38 * renal + 0.34 * metabolic
+            + 0.18 * adiposity + 0.80 * normal(), 1.5, 13, True)
+
+    for c in columns[:26]:
+        out[c] = out[c].astype(np.int64)
+
+    precision = {
+        "BMXBMI": 1, "BMXWAIST": 1, "BMXHT": 1, "BMXWT": 1,
+        "BMXARMC": 1, "LBXTC": 0, "LBDHDD": 0, "LBXGH": 1,
+        "LBXWBCSI": 1, "LBXRBCSI": 2, "LBXHGB": 1, "LBXMCVSI": 1,
+        "LBXRDW": 1, "LBXPLTSI": 0, "LBXMPSI": 1, "LBXSAL": 1,
+        "LBXSAPSI": 0, "LBXSASSI": 0, "LBXSATSI": 0, "LBXSBU": 0,
+        "LBXSCA": 1, "LBXSCR": 2, "LBXSGL": 0, "LBXSGTSI": 0,
+        "LBXSIR": 0, "LBXSKSI": 1, "LBXSNASI": 0, "LBXSPH": 1,
+        "LBXSTB": 1, "LBXSTR": 0, "LBXSUA": 1
+    }
+    for c, digits in precision.items():
+        out[c] = np.round(out[c], digits)
+
+    result = pd.DataFrame(out, columns=columns)
+    result.insert(0, "row_id", np.arange(n, dtype=np.int64))
+    return result

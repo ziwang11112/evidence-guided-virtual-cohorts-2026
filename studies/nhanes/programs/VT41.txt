@@ -1,0 +1,388 @@
+import json
+import numpy as np
+import pandas as pd
+
+
+def generate(observed, spec, seed):
+    # Evidence A: supplied 2013-14 public-file complete-case summary, six
+    # sex/20-year age groups. These are unweighted descriptive statistics,
+    # including eligible pregnancies, not published estimates for 2015-16.
+    # Transport of these marginals and group proportions to the requested site
+    # is an assumption. No pregnancy exclusion or fasting restriction is added.
+    #
+    # Evidence B: Frontiers 2022, Table 1, supports an inverse HDL/adiposity
+    # relationship qualitatively, but its eligibility differs. Flegal, Table 3,
+    # separates former/current smoking, which SMQ020 cannot do. Neither source
+    # identifies a joint distribution or a 2015-16 regression coefficient.
+    # All within-group dependence below is an explicit modeling assumption.
+    # No calibration uses the requested concurrent-findings outcome.
+    if observed is not None:
+        raise ValueError("This generator uses summary evidence, not observed rows.")
+    site = "NHANES 2015–16, unweighted complete examinations"
+    if spec["site"] != site:
+        raise ValueError("Unexpected site")
+    n = int(spec["n"])
+    if n < 1:
+        raise ValueError("n must be positive")
+    rng = np.random.default_rng(seed)
+
+    columns = """RIDAGEYR RIAGENDR RIDRETH3 DMDEDUC2 SMQ020 PAQ605 PAQ620
+    PAQ635 PAQ650 PAQ665 MCQ010 MCQ160A MCQ160N MCQ160B MCQ160C MCQ160D
+    MCQ160E MCQ160F MCQ160G MCQ160M MCQ160K MCQ160L MCQ160O MCQ220 BPQ020
+    DIQ010 BMXBMI BMXWAIST BMXHT BMXWT BMXARMC SBP DBP BPXPLS LBXTC LBDHDD
+    LBXGH LBXWBCSI LBXRBCSI LBXHGB LBXMCVSI LBXRDW LBXPLTSI LBXMPSI
+    LBXSAL LBXSAPSI LBXSASSI LBXSATSI LBXSBU LBXSCA LBXSCR LBXSGL LBXSGTSI
+    LBXSIR LBXSKSI LBXSNASI LBXSPH LBXSTB LBXSTR LBXSUA""".split()
+
+    # A, table columns M20, M40, M60, F20, F40, F60, respectively.
+    original_counts = np.array([772, 735, 543, 808, 809, 541])
+    expected_counts = n * original_counts / original_counts.sum()
+    counts = np.floor(expected_counts).astype(int)
+    remainder = n - counts.sum()
+    order = np.argsort(-(expected_counts - counts))
+    counts[order[:remainder]] += 1
+    age_mean = np.array([29.273, 49.301, 67.54, 29.66, 48.922, 67.434])
+    age_sd = np.array([5.703, 5.712, 5.391, 5.867, 5.72, 5.264])
+
+    race_probs = np.array([
+        [13.6, 8.16, 43.13, 19.17, 11.01, 4.92],
+        [14.42, 8.71, 40.95, 19.59, 13.74, 2.59],
+        [13.63, 8.84, 42.17, 24.31, 9.39, 1.66],
+        [14.11, 10.02, 38.86, 19.8, 12.38, 4.83],
+        [14.34, 10.75, 40.54, 18.67, 12.61, 3.09],
+        [11.65, 11.28, 45.29, 20.7, 9.98, 1.11]
+    ])
+    edu_probs = np.array([
+        [3.11, 14.12, 26.3, 31.22, 25.26],
+        [8.03, 13.61, 21.9, 27.07, 29.39],
+        [12.34, 13.81, 23.76, 25.05, 25.05],
+        [3.09, 12.5, 18.07, 40.1, 26.24],
+        [7.29, 12.48, 20.4, 31.52, 28.31],
+        [12.75, 12.75, 23.11, 31.24, 20.15]
+    ])
+
+    # A: percent yes. Codes are 1=yes, 0=no, including DIQ borderline=0.
+    binary_text = """
+SMQ020 45.6 48.44 61.88 30.57 37.82 39.56
+PAQ605 31.99 28.84 19.71 14.73 11.62 7.21
+PAQ620 44.3 35.78 31.68 38.24 28.18 24.4
+PAQ635 32.64 28.3 22.84 26.73 22.5 18.3
+PAQ650 45.21 24.9 10.13 27.6 18.91 10.35
+PAQ665 43.65 42.31 41.44 43.56 45.86 41.4
+MCQ010 16.19 10.07 10.13 18.69 16.81 17.38
+MCQ160A 5.31 17.28 38.49 6.68 28.68 55.82
+MCQ160N 1.55 5.17 10.87 0.0 1.73 3.33
+MCQ160B 0.26 1.5 5.71 0.12 2.6 4.44
+MCQ160C 0.13 3.27 9.94 0.62 1.24 5.91
+MCQ160D 0.52 1.36 5.34 0.25 1.61 3.33
+MCQ160E 0.52 3.13 10.5 0.5 1.85 4.62
+MCQ160F 0.26 1.9 5.34 0.37 1.61 6.1
+MCQ160G 0.13 0.68 2.76 0.25 1.48 2.77
+MCQ160M 1.81 2.59 6.08 7.3 15.82 22.0
+MCQ160K 2.85 2.45 3.68 3.84 8.65 8.13
+MCQ160L 1.68 4.35 5.16 1.24 5.44 5.55
+MCQ160O 0.26 2.86 6.63 0.37 3.58 3.88
+MCQ220 0.91 4.49 18.42 3.71 7.79 18.3
+BPQ020 14.38 32.79 57.83 12.87 33.37 62.11
+DIQ010 1.04 12.65 25.97 2.1 11.74 21.26
+"""
+    binary = {}
+    for line in binary_text.strip().splitlines():
+        parts = line.split()
+        binary[parts[0]] = np.array(parts[1:], dtype=float)
+
+    # A: each pair is mean,sample SD, in the same six groups.
+    # Units: BMI kg/m2; circumferences/height cm; weight kg; BP mm Hg;
+    # pulse beats/min; cholesterol, glucose, BUN, calcium, phosphorus, bilirubin,
+    # triglycerides, urate mg/dL; HbA1c %; WBC/platelets 1000/uL; RBC million/uL;
+    # hemoglobin/albumin g/dL; MCV/MPV fL; RDW %; enzymes U/L (ALP IU/L);
+    # creatinine mg/dL; iron ug/dL; sodium/potassium mmol/L.
+    continuous_text = """
+BMXBMI 27.91,6.191 28.71,5.679 28.676,5.609 28.545,7.774 29.998,7.824 29.544,6.53
+BMXWAIST 96.059,15.936 101.419,14.804 104.549,14.965 94.062,17.658 98.612,17.361 99.823,14.166
+BMXHT 175.965,7.565 174.928,7.84 172.777,7.563 162.148,6.885 161.358,6.821 158.478,6.815
+BMXWT 86.648,21.103 88.181,20.086 85.925,19.305 75.269,22.011 78.264,21.752 74.306,17.311
+BMXARMC 34.303,4.717 34.475,4.403 33.169,4.271 31.867,5.753 32.748,5.583 32.229,5.135
+SBP 118.414,11.162 123.362,14.771 131.926,17.597 110.705,10.903 119.937,15.734 131.903,19.169
+DBP 68.528,12.038 74.655,11.092 69.224,13.26 66.808,10.476 71.558,10.355 67.152,14.155
+BPXPLS 72.003,11.129 71.48,11.829 68.615,11.083 76.79,11.511 73.424,11.117 71.275,11.524
+LBXTC 181.65,38.397 196.08,40.339 180.256,42.654 178.851,36.619 199.386,40.49 198.985,39.774
+LBDHDD 46.464,12.578 48.287,14.967 48.389,14.563 55.309,15.269 57.855,16.399 59.645,16.618
+LBXGH 5.285,0.448 5.88,1.249 6.108,1.132 5.279,0.653 5.799,1.243 6.074,1.19
+LBXWBCSI 7.369,2.089 7.141,2.233 7.122,2.037 7.839,2.434 7.292,2.297 6.957,2.058
+LBXRBCSI 5.048,0.377 4.904,0.451 4.732,0.491 4.46,0.382 4.474,0.395 4.432,0.417
+LBXHGB 15.242,1.054 14.924,1.271 14.491,1.386 13.15,1.177 13.233,1.331 13.307,1.16
+LBXMCVSI 88.692,4.695 89.626,5.589 90.639,5.35 87.874,6.213 88.41,6.944 89.642,6.052
+LBXRDW 13.283,0.711 13.504,0.982 13.83,1.006 13.68,1.494 13.934,1.635 13.902,1.116
+LBXPLTSI 227.324,53.982 221.86,54.48 208.628,53.79 257.709,59.664 252.146,61.154 239.17,59.523
+LBXMPSI 8.483,0.944 8.433,0.945 8.443,0.903 8.488,0.944 8.537,0.944 8.464,0.942
+LBXSAL 4.507,0.281 4.324,0.299 4.233,0.31 4.181,0.35 4.159,0.314 4.168,0.298
+LBXSAPSI 63.671,19.125 65.967,21.641 66.573,24.405 61.74,36.109 68.183,28.808 72.366,25.459
+LBXSASSI 28.465,34.187 27.903,18.627 25.67,10.476 22.332,15.417 24.289,16.441 24.643,10.259
+LBXSATSI 31.623,24.251 31.268,28.291 24.188,10.372 20.931,17.534 22.571,16.774 21.359,11.905
+LBXSBU 12.31,3.893 13.747,5.766 16.223,7.605 10.067,3.241 11.899,4.766 14.832,5.601
+LBXSCA 9.562,0.322 9.441,0.338 9.464,0.364 9.369,0.375 9.411,0.38 9.523,0.375
+LBXSCR 0.961,0.186 1.022,0.656 1.142,0.635 0.713,0.135 0.764,0.314 0.848,0.357
+LBXSGL 92.161,19.024 111.638,50.075 114.287,43.893 91.428,20.32 105.377,50.174 112.904,46.52
+LBXSGTSI 28.593,35.651 36.388,48.84 28.02,25.507 20.646,35.303 29.124,63.234 27.227,34.014
+LBXSIR 93.934,35.671 91.852,37.52 88.737,33.482 79.375,39.591 75.292,35.594 77.497,28.356
+LBXSKSI 4.001,0.312 4.056,0.329 4.156,0.397 3.915,0.303 3.956,0.335 4.032,0.384
+LBXSNASI 139.955,2.035 139.604,2.234 140.07,2.214 139.163,1.922 139.698,2.354 140.043,2.433
+LBXSPH 3.833,0.591 3.718,0.585 3.612,0.559 3.879,0.581 3.893,0.562 3.957,0.526
+LBXSTB 0.742,0.372 0.711,0.375 0.706,0.321 0.557,0.252 0.559,0.245 0.592,0.251
+LBXSTR 160.372,162.369 179.407,135.114 160.646,109.774 119.593,85.082 138.88,86.092 155.222,108.323
+LBXSUA 6.055,1.209 5.921,1.317 6.064,1.317 4.54,1.07 4.774,1.171 5.182,1.377
+"""
+    moments = {}
+    for line in continuous_text.strip().splitlines():
+        parts = line.split()
+        moments[parts[0]] = np.array(
+            [[float(x) for x in pair.split(",")] for pair in parts[1:]]
+        )
+
+    def standardize(x):
+        x = np.asarray(x, dtype=float)
+        s = x.std()
+        return (x - x.mean()) / s if s > 1e-12 else np.zeros_like(x)
+
+    def age_probabilities(g):
+        # Maximum-entropy distribution over integer ages, matching source
+        # mean/variance in expectation rather than rounding continuous ages.
+        ages = np.arange(20 + 20 * (g % 3), 40 + 20 * (g % 3))
+        x = (ages - age_mean[g]) / 10.0
+        features = np.column_stack((x, x * x))
+        target = np.array([0.0, (age_sd[g] / 10.0) ** 2])
+        theta = np.zeros(2)
+        for _ in range(60):
+            logp = features @ theta
+            p = np.exp(logp - logp.max())
+            p /= p.sum()
+            mu = p @ features
+            centered = features - mu
+            cov = (centered.T * p) @ centered
+            step = np.linalg.solve(cov + 1e-10 * np.eye(2), target - mu)
+            theta += np.clip(step, -2, 2)
+            if np.max(np.abs(mu - target)) < 1e-11:
+                break
+        return ages, p
+
+    frames = []
+    for g, size in enumerate(counts):
+        if size == 0:
+            continue
+        m = int(size)
+        d = {}
+        ages, ap = age_probabilities(g)
+        d["RIDAGEYR"] = rng.choice(ages, size=m, p=ap)
+        d["RIAGENDR"] = np.full(m, 1 if g < 3 else 2, dtype=int)
+        d["RIDRETH3"] = rng.choice(
+            [1, 2, 3, 4, 6, 7], m, p=race_probs[g] / race_probs[g].sum()
+        )
+        d["DMDEDUC2"] = rng.choice(
+            [1, 2, 3, 4, 5], m, p=edu_probs[g] / edu_probs[g].sum()
+        )
+        az = standardize(d["RIDAGEYR"])
+        ez = standardize(d["DMDEDUC2"])
+        activity, smoking, adipose, metabolic, pressure, renal, liver, inflam, red, lipid, resp, cardiac = rng.normal(size=(12, m))
+
+        def binary_from_score(name, score):
+            # Fixed group totals to nearest person; random score ranks supply
+            # joint variation. Zero reported prevalence is transported as zero.
+            k = int(np.floor(m * binary[name][g] / 100.0 + 0.5))
+            out = np.zeros(m, dtype=int)
+            if k:
+                out[np.argsort(score)[-k:]] = 1
+            d[name] = out
+            return standardize(out)
+
+        smoke = binary_from_score(
+            "SMQ020", .8 * smoking - .20 * ez + .12 * az + rng.normal(size=m)
+        )
+        activity_scores = {
+            "PAQ605": .75 * activity - .25 * ez,
+            "PAQ620": .65 * activity - .12 * ez,
+            "PAQ635": .45 * activity,
+            "PAQ650": .90 * activity + .20 * ez - .15 * az,
+            "PAQ665": .65 * activity + .20 * ez
+        }
+        for name, score in activity_scores.items():
+            binary_from_score(name, score + rng.normal(size=m))
+        recreation = standardize(d["PAQ650"])
+
+        # Latent-score coefficients, shapes, and physiological bounds are
+        # assumptions; source A contains no individual-level correlations.
+        bz = standardize(
+            .88 * adipose - .20 * recreation
+            - (.12 if g >= 3 else .03) * ez
+            + (.08 if g % 3 < 2 else -.08) * az
+            + .35 * rng.normal(size=m)
+        )
+
+        def value(name, score=None, lower=None, bounds=None, digits=2):
+            if score is None:
+                score = rng.normal(size=m)
+            score = standardize(score)
+            mean, sd = moments[name][g]
+            if lower is None:
+                x = mean + sd * score
+            else:
+                # Shifted lognormal moment parameters; finite-sample moments
+                # need not equal the targets, especially for rare heavy tails.
+                mu = mean - lower
+                sigma = np.sqrt(np.log1p((sd / mu) ** 2))
+                x = lower + mu * np.exp(sigma * score - sigma ** 2 / 2)
+            if bounds is not None:
+                x = np.clip(x, bounds[0], bounds[1])
+            d[name] = np.round(x, digits)
+            return standardize(d[name])
+
+        bmi = value("BMXBMI", bz, lower=13.0, bounds=(14, 85), digits=1)
+        ht = value("BMXHT", -.12 * az + rng.normal(size=m),
+                   bounds=(125, 210), digits=1)
+        # Physical identity takes priority over independent matching of the
+        # redundant A weight moments. Weight is never drawn independently.
+        d["BMXWT"] = np.round(d["BMXBMI"] * (d["BMXHT"] / 100.0) ** 2, 1)
+        value("BMXWAIST", .90 * bmi + .12 * az + .42 * rng.normal(size=m),
+              lower=35, bounds=(45, 210), digits=1)
+        value("BMXARMC", .86 * bmi + .10 * ht + .45 * rng.normal(size=m),
+              lower=12, bounds=(17, 65), digits=1)
+
+        pz = standardize(.65 * pressure + .30 * bmi + .22 * az + .10 * renal)
+        systolic = value("SBP", pz + .55 * rng.normal(size=m),
+                         bounds=(80, 250))
+        value("DBP", .60 * pz - .20 * az + .75 * rng.normal(size=m),
+              bounds=(35, 140))
+        # Mean of three even-mmHg readings lies on the 2/3-mmHg grid.
+        d["SBP"] = np.round(d["SBP"] * 1.5) / 1.5
+        d["DBP"] = np.round(np.minimum(d["DBP"], d["SBP"] - 16) * 1.5) / 1.5
+        value("BPXPLS", .16 * bmi + .12 * smoke - .16 * recreation
+              + rng.normal(size=m), bounds=(40, 140))
+        d["BPXPLS"] = (2 * np.round(d["BPXPLS"] / 2)).astype(int)
+
+        gly = standardize(.80 * metabolic + .30 * bmi + .16 * az
+                          + .10 * rng.normal(size=m))
+        gh = value("LBXGH", gly, lower=4.0, bounds=(4.0, 18), digits=1)
+        value("LBXSGL", .80 * gly + .60 * rng.normal(size=m),
+              lower=45, bounds=(45, 650), digits=0)
+        hdl = value("LBDHDD", -.36 * bmi - .22 * lipid + .12 * recreation
+                    + .82 * rng.normal(size=m), lower=12,
+                    bounds=(15, 150), digits=0)
+        tg = value("LBXSTR", .45 * lipid + .30 * bmi + .20 * gly
+                   - .20 * hdl + .65 * rng.normal(size=m),
+                   lower=15, bounds=(20, 2500), digits=0)
+        value("LBXTC", .45 * lipid + .25 * hdl + .20 * tg
+              + .75 * rng.normal(size=m), lower=65,
+              bounds=(80, 450), digits=0)
+
+        value("LBXWBCSI", .18 * bmi + .18 * smoke + .60 * inflam
+              + .72 * rng.normal(size=m), lower=1.5, bounds=(2, 35))
+        rbc = value("LBXRBCSI", .85 * red + .12 * smoke
+                    + .45 * rng.normal(size=m), bounds=(2.4, 6.9))
+        mcv = value("LBXMCVSI", -.25 * red + .15 * smoke
+                    + .92 * rng.normal(size=m), bounds=(58, 116), digits=1)
+        value("LBXHGB", .82 * rbc + .45 * mcv
+              + .20 * rng.normal(size=m), bounds=(7, 20.5), digits=1)
+        # Bound implied mean corpuscular hemoglobin concentration.
+        hematocrit = d["LBXRBCSI"] * d["LBXMCVSI"] / 10
+        d["LBXHGB"] = np.round(
+            np.clip(d["LBXHGB"], .28 * hematocrit, .37 * hematocrit), 1
+        )
+        value("LBXRDW", -.30 * rbc - .22 * mcv + .25 * inflam
+              + .80 * rng.normal(size=m), lower=10.5,
+              bounds=(11, 28), digits=1)
+        plate = value("LBXPLTSI", .25 * inflam - .15 * az
+                      + .93 * rng.normal(size=m), lower=40,
+                      bounds=(60, 800), digits=0)
+        value("LBXMPSI", -.30 * plate + .95 * rng.normal(size=m),
+              bounds=(6, 13), digits=1)
+        albumin = value("LBXSAL", -.25 * inflam - .15 * renal
+                        + .94 * rng.normal(size=m), bounds=(2.3, 5.7), digits=1)
+        value("LBXSCA", .35 * albumin + .94 * rng.normal(size=m),
+              bounds=(7.5, 11.8), digits=1)
+
+        hepatic = standardize(.72 * liver + .26 * bmi + .16 * gly)
+        value("LBXSAPSI", .25 * hepatic + .15 * inflam
+              + .90 * rng.normal(size=m), lower=15, bounds=(20, 650), digits=0)
+        value("LBXSASSI", .75 * hepatic + .66 * rng.normal(size=m),
+              lower=5, bounds=(6, 1300), digits=0)
+        value("LBXSATSI", .78 * hepatic + .62 * rng.normal(size=m),
+              lower=4, bounds=(5, 1300), digits=0)
+        value("LBXSGTSI", .70 * hepatic + .15 * smoke
+              + .70 * rng.normal(size=m), lower=4,
+              bounds=(5, 2000), digits=0)
+        cr = value("LBXSCR", .80 * renal + .15 * ht + .12 * az
+                   + .55 * rng.normal(size=m), lower=.25,
+                   bounds=(.3, 15))
+        value("LBXSBU", .65 * renal + .14 * az + .75 * rng.normal(size=m),
+              lower=2, bounds=(3, 130), digits=0)
+        value("LBXSIR", -.22 * inflam + .15 * rbc
+              + .95 * rng.normal(size=m), lower=5,
+              bounds=(8, 350), digits=0)
+        value("LBXSKSI", .20 * cr + .97 * rng.normal(size=m),
+              bounds=(2.8, 6.5), digits=1)
+        value("LBXSNASI", -.12 * gly + .98 * rng.normal(size=m),
+              bounds=(126, 151), digits=0)
+        value("LBXSPH", .12 * renal + .98 * rng.normal(size=m),
+              bounds=(1.8, 6.5), digits=1)
+        value("LBXSTB", .18 * liver + .97 * rng.normal(size=m),
+              lower=.05, bounds=(.1, 5), digits=1)
+        ua = value("LBXSUA", .30 * bmi + .30 * renal
+                   + .88 * rng.normal(size=m), lower=1,
+                   bounds=(1.5, 14), digits=1)
+
+        # Diagnoses are histories, not deterministic laboratory thresholds.
+        # Common latent liabilities permit comorbidity without implying that
+        # all currently abnormal measurements have been diagnosed.
+        diagnosis_scores = {
+            "MCQ010": .65 * resp + .12 * bmi,
+            "MCQ160A": .40 * az + .35 * bmi + .20 * inflam,
+            "MCQ160N": .65 * ua + .20 * renal,
+            "MCQ160B": .70 * cardiac + .25 * pz + .25 * renal,
+            "MCQ160C": .85 * cardiac + .22 * smoke + .20 * gly,
+            "MCQ160D": .85 * cardiac + .16 * smoke,
+            "MCQ160E": .90 * cardiac + .22 * smoke + .20 * gly,
+            "MCQ160F": .50 * cardiac + .30 * pz + .20 * gly,
+            "MCQ160G": .80 * resp + .65 * smoke,
+            "MCQ160M": .10 * az,
+            "MCQ160K": .70 * resp + .40 * smoke,
+            "MCQ160L": .75 * hepatic,
+            "MCQ160O": .90 * resp + .65 * smoke,
+            "MCQ220": .30 * az + .20 * smoke,
+            "BPQ020": .85 * pz + .25 * az + .18 * bmi,
+            "DIQ010": 1.35 * gly + .25 * az
+        }
+        for name, score in diagnosis_scores.items():
+            binary_from_score(name, score + rng.normal(size=m))
+        frames.append(pd.DataFrame(d, columns=columns))
+
+    result = pd.concat(frames, ignore_index=True)
+    result = result.iloc[rng.permutation(n)].reset_index(drop=True)
+    result.insert(0, "row_id", np.arange(n, dtype=np.int64))
+
+    # Recomputed checks on the actual returned data, not latent draws.
+    # A is the earlier-cycle reference, NOT evidence that the requested cycle
+    # has these values. Sampling uncertainty and transport error are unknown.
+    checks = {}
+    labels = ["M20", "M40", "M60", "F20", "F40", "F60"]
+    for g, label in enumerate(labels):
+        sex = 1 if g < 3 else 2
+        lo = 20 + 20 * (g % 3)
+        mask = ((result.RIAGENDR == sex)
+                & (result.RIDAGEYR >= lo) & (result.RIDAGEYR < lo + 20))
+        sub = result.loc[mask]
+        if sub.empty:
+            continue
+        for name in ["BMXBMI", "SBP", "LBDHDD", "LBXGH"]:
+            checks["A_" + label + "_" + name + "_mean"] = [
+                float(moments[name][g, 0]), float(sub[name].mean())
+            ]
+        if len(sub) > 1:
+            checks["A_" + label + "_BMXBMI_sd"] = [
+                float(moments["BMXBMI"][g, 1]), float(sub.BMXBMI.std(ddof=1))
+            ]
+        for name in ["SMQ020", "PAQ650"]:
+            checks["A_" + label + "_" + name + "_pct"] = [
+                float(binary[name][g]), float(100 * sub[name].mean())
+            ]
+    print("EVIDENCE=" + json.dumps(checks, separators=(",", ":"), allow_nan=False))
+    return result[["row_id"] + columns]
