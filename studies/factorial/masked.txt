@@ -1,0 +1,177 @@
+# Family: Hierarchical one-factor Gaussian-copula Bernoulli laws.
+import math
+from statistics import NormalDist
+
+import numpy as np
+import pandas as pd
+
+
+def generate(observed, spec, seed):
+    # Aggregate inputs only; seed is unused because integration is deterministic.
+    # Six historical margins and historical any-yes identify one dependence
+    # parameter per age only under the equal-loading, positive-factor assumption.
+    # Item-specific interactions are not identifiable from these summaries.
+    earlier = np.asarray(spec["earlier_pct"], dtype=float) / 100.0
+    current = np.asarray(spec["current_pct"], dtype=float) / 100.0
+    if earlier.shape != (3, 7) or current.shape != (3, 6):
+        raise ValueError("Expected three ages and six binary items.")
+    if not np.all(np.isfinite(earlier)) or not np.all(np.isfinite(current)):
+        raise ValueError("Rates must be finite.")
+    if np.any((earlier <= 0) | (earlier >= 1)):
+        raise ValueError("Historical rates must lie strictly between zero and one.")
+    if np.any((current <= 0) | (current >= 1)):
+        raise ValueError("Current margins must lie strictly between zero and one.")
+
+    years = float(spec.get("years_between", 2.0))
+    if not math.isfinite(years) or years < 0:
+        raise ValueError("years_between must be finite and nonnegative.")
+
+    def normal_cdf(x):
+        # Vectorized normal CDF approximation, absolute error below 8e-8.
+        x = np.asarray(x, dtype=float)
+        a = np.abs(x)
+        t = 1.0 / (1.0 + 0.2316419 * a)
+        poly = t * (
+            0.319381530
+            + t * (
+                -0.356563782
+                + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))
+            )
+        )
+        tail = np.exp(-0.5 * a * a) * poly / math.sqrt(2.0 * math.pi)
+        return np.where(x >= 0.0, 1.0 - tail, tail)
+
+    normal = NormalDist()
+    old_thresholds = np.array([
+        [normal.inv_cdf(float(p)) for p in row[:6]]
+        for row in earlier
+    ])
+    new_thresholds = np.array([
+        [normal.inv_cdf(float(p)) for p in row]
+        for row in current
+    ])
+
+    # Z_i = sqrt(rho)*F + sqrt(1-rho)*E_i, with independent standard normals.
+    # X_i = 1[Z_i <= threshold_i]. Age-specific thresholds set item margins.
+    nodes, weights = np.polynomial.hermite.hermgauss(96)
+    factor = math.sqrt(2.0) * nodes
+    weights = weights / math.sqrt(math.pi)
+
+    grid_size = 301
+    rho = (np.arange(grid_size, dtype=float) + 0.5) / grid_size
+    sqrt_rho = np.sqrt(rho)[:, None, None]
+    residual_sd = np.sqrt(1.0 - rho)[:, None, None]
+
+    predicted_any = np.empty((3, grid_size))
+    for age in range(3):
+        conditional_yes = normal_cdf(
+            (old_thresholds[age][None, None, :]
+             - sqrt_rho * factor[None, :, None]) / residual_sd
+        )
+        conditional_no = np.clip(1.0 - conditional_yes, 0.0, 1.0)
+        predicted_any[age] = (
+            1.0 - np.prod(conditional_no, axis=2).dot(weights)
+        )
+
+    # Explicit regularization, not inferred sample sizes:
+    # historical any-yes has 2.5 percentage points of Gaussian discrepancy,
+    # accommodating different denominators, coverage, and model misspecification.
+    discrepancy_sd = 0.025
+    log_likelihood = -0.5 * (
+        (predicted_any - earlier[:, 6, None]) / discrepancy_sd
+    ) ** 2
+    log_likelihood -= np.max(log_likelihood, axis=1, keepdims=True)
+    likelihood = np.exp(log_likelihood)
+
+    # Partial pooling: common center ~ Beta(2,5); historical age correlations
+    # have truncated-normal spread 0.12 around it. This favors moderate positive
+    # association without forcing the three ages to share dependence.
+    center_prior = rho * (1.0 - rho) ** 4
+    center_prior /= center_prior.sum()
+    historical_kernel = np.exp(
+        -0.5 * ((rho[None, :] - rho[:, None]) / 0.12) ** 2
+    )
+    historical_kernel /= historical_kernel.sum(axis=1, keepdims=True)
+
+    # Each row indexes a shared center, each column a historical correlation.
+    evidence = np.maximum(
+        historical_kernel.dot(likelihood.T), np.finfo(float).tiny
+    )
+    log_center_posterior = (
+        np.log(center_prior) + np.log(evidence).sum(axis=1)
+    )
+    log_center_posterior -= np.max(log_center_posterior)
+    center_posterior = np.exp(log_center_posterior)
+    center_posterior /= center_posterior.sum()
+
+    # Dependence is not held fixed across years: allow independent age-specific
+    # correlation drift of 0.06 per sqrt(year), truncated to [0,1].
+    drift_sd = 0.06 * math.sqrt(years)
+    if drift_sd == 0.0:
+        transition = np.eye(grid_size)
+    else:
+        transition = np.exp(
+            -0.5 * ((rho[None, :] - rho[:, None]) / drift_sd) ** 2
+        )
+        transition /= transition.sum(axis=1, keepdims=True)
+
+    patterns = (
+        (np.arange(64, dtype=np.int64)[:, None]
+         >> np.arange(5, -1, -1, dtype=np.int64)[None, :]) & 1
+    ).astype(bool)
+
+    masses = []
+    for age in range(3):
+        historical_posterior = (
+            center_posterior / evidence[:, age]
+        ).dot(historical_kernel) * likelihood[age]
+        historical_posterior /= historical_posterior.sum()
+        current_posterior = historical_posterior.dot(transition)
+        current_posterior /= current_posterior.sum()
+
+        # At fixed margins all Gaussian-copula pair intersections increase
+        # with rho. Its posterior median therefore targets absolute pair loss,
+        # rather than averaging laws as would be natural for squared loss.
+        median_index = int(np.searchsorted(
+            np.cumsum(current_posterior), 0.5, side="left"
+        ))
+        selected_rho = float(rho[min(median_index, grid_size - 1)])
+
+        conditional_yes = normal_cdf(
+            (new_thresholds[age][None, :]
+             - math.sqrt(selected_rho) * factor[:, None])
+            / math.sqrt(1.0 - selected_rho)
+        )
+        conditional_yes = np.clip(conditional_yes, 1e-15, 1.0 - 1e-15)
+        pattern_probabilities = np.prod(
+            np.where(
+                patterns[None, :, :],
+                conditional_yes[:, None, :],
+                1.0 - conditional_yes[:, None, :]
+            ),
+            axis=2
+        )
+        mass = weights.dot(pattern_probabilities)
+        mass = np.maximum(mass, 1e-300)
+        mass /= mass.sum()
+
+        # Remove numerical quadrature/CDF margin errors. The host can repeat IPF.
+        for _ in range(100):
+            for item in range(6):
+                yes = patterns[:, item]
+                fitted = mass[yes].sum()
+                target = current[age, item]
+                mass[yes] *= target / fitted
+                mass[~yes] *= (1.0 - target) / (1.0 - fitted)
+            mass /= mass.sum()
+            fitted_margins = mass.dot(patterns.astype(float))
+            if np.max(np.abs(fitted_margins - current[age])) < 1e-12:
+                break
+
+        # The complete law also supports counts >=2 and >=3 by summing patterns.
+        masses.append(mass)
+
+    return pd.DataFrame({
+        "row_id": np.arange(192, dtype=np.int64),
+        "mass": np.concatenate(masses),
+    })

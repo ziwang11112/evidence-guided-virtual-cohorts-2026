@@ -18,7 +18,7 @@ python replay.py
 
 Lower mean absolute error (MAE) is better. Regression priority improved 10 of 12 drafts when rewrites were allowed. The agent changed parameters and retained the scoring function in all 36 such edits. At selection time, switching between clustering and regression priorities left **21 of 24** choices unchanged.
 
-For the worked example in Figure 2, see draft 3 in [the candidate inventory](data/candidates.csv). Retuning gave the lowest clustering error (1.86 percentage points). Swapping ranks gave the lowest regression error (0.0401 standardized units). Both orders elicited the retuned program for both analyses. The example was chosen after scoring.
+For the worked example in the model design figure, see draft 3 in [the candidate inventory](data/candidates.csv). Retuning gave the lowest clustering error (1.86 percentage points). Swapping ranks gave the lowest regression error (0.0401 standardized units). Both orders elicited the retuned program for both analyses. The example was chosen after scoring.
 
 ## Study design
 

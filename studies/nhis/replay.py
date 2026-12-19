@@ -68,7 +68,7 @@ def verify_figure():
     for x, y in [("measured", "y23"), ("agent", "virtual")]:
         for k, v in chart[x].items():
             check(agg[y + "_" + k], v)
-    print("Verified both panels of Figure 5.")
+    print("Verified both panels of the NHIS 2023 figure.")
 
 
 verify_figure()

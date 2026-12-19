@@ -1,0 +1,234 @@
+# Family: Hierarchical Gaussian-factor copula mixture on six binary responses.
+# Inputs: six earlier margins and earlier any-yes rate, six current margins,
+# age labels, and elapsed years. No individual records are assumed available.
+#
+# Structure: one general morbidity factor, a cardiometabolic factor (X2,X5,X6),
+# and a weaker mental/respiratory factor (X1,X3). Cancer has only the general
+# factor. These structural choices are regularizing assumptions, not estimates
+# identified by the supplied aggregates.
+#
+# Historical any-yes rates inform age-specific general-factor strength.
+# A hierarchical prior partially pools ages. A robust likelihood allows
+# roughly a few percentage points of historical denominator/coverage mismatch.
+# Historical dependence is not imposed unchanged on the current sample:
+# it drifts toward pooled dependence, with additional uncertainty over time.
+# Numerical integration and posterior averaging are deterministic; seed is
+# accepted for API compatibility but no internal simulation is necessary.
+
+import math
+import numpy as np
+import pandas as pd
+from statistics import NormalDist
+
+
+def generate(observed, spec, seed):
+    earlier = np.asarray(spec["earlier_pct"], dtype=float) / 100.0
+    current = np.asarray(spec["current_pct"], dtype=float) / 100.0
+    years = max(0.0, float(spec.get("years_between", 2.0)))
+
+    if earlier.shape != (3, 7) or current.shape != (3, 6):
+        raise ValueError("Expected three ages, seven earlier rates, six current rates.")
+    if not np.all(np.isfinite(earlier)) or not np.all(np.isfinite(current)):
+        raise ValueError("Rates must be finite.")
+    if np.any((earlier < 0) | (earlier > 1)):
+        raise ValueError("Earlier percentages must lie between zero and 100.")
+    if np.any((current <= 0) | (current >= 1)):
+        raise ValueError("Strictly positive pattern masses require interior margins.")
+
+    bits = (
+        (np.arange(64, dtype=np.int64)[:, None]
+         >> np.arange(5, -1, -1, dtype=np.int64)) & 1
+    )
+    normal = NormalDist()
+    thresholds_old = np.array([
+        [normal.inv_cdf(float(np.clip(p, 1e-10, 1 - 1e-10)))
+         for p in row[:6]]
+        for row in earlier
+    ])
+    thresholds_now = np.array([
+        [normal.inv_cdf(float(p)) for p in row]
+        for row in current
+    ])
+
+    # Gauss-Hermite integration over independent standard-normal factors.
+    nodes, weights = np.polynomial.hermite.hermgauss(31)
+    nodes = nodes * math.sqrt(2.0)
+    weights = weights / math.sqrt(math.pi)
+    inv_sqrt_two = 1.0 / math.sqrt(2.0)
+
+    def phi(x):
+        x = np.asarray(x, dtype=float)
+        values = np.fromiter(
+            (0.5 * math.erfc(-float(v) * inv_sqrt_two)
+             for v in x.ravel()),
+            dtype=float,
+            count=x.size,
+        )
+        return values.reshape(x.shape)
+
+    # Relative general-factor loadings: weaker for mental health and cancer.
+    general_profile = np.array([0.80, 0.90, 1.00, 0.55, 1.00, 1.05])
+    # Domain loadings operate on variance left after the general factor.
+    mental_resp_loading = np.array([0.30, 0.38])
+    cardio_loading = np.array([0.48, 0.57, 0.61])
+
+    pair_indices = np.array([0, 2])
+    cardio_indices = np.array([1, 4, 5])
+    pair_states = (
+        (np.arange(4)[:, None] >> np.array([1, 0])) & 1
+    )
+    cardio_states = (
+        (np.arange(8)[:, None] >> np.array([2, 1, 0])) & 1
+    )
+    pair_lookup = 2 * bits[:, 0] + bits[:, 2]
+    cardio_lookup = 4 * bits[:, 1] + 2 * bits[:, 4] + bits[:, 5]
+
+    def domain_probabilities(thresholds, loadings, indices, residual, states):
+        g = loadings[indices]
+        remaining_variance = 1.0 - g * g
+        d = np.sqrt(remaining_variance) * residual
+        noise = np.sqrt(remaining_variance * (1.0 - residual * residual))
+        z = (
+            thresholds[indices][None, None, :]
+            + nodes[:, None, None] * g[None, None, :]
+            + nodes[None, :, None] * d[None, None, :]
+        ) / noise[None, None, :]
+        p = phi(z)
+        conditional = np.prod(
+            np.where(
+                states[None, None, :, :] == 1,
+                p[:, :, None, :],
+                1.0 - p[:, :, None, :],
+            ),
+            axis=-1,
+        )
+        return np.einsum("ghs,h->gs", conditional, weights)
+
+    def joint_law(thresholds, rho):
+        loadings = math.sqrt(float(rho)) * general_profile
+        mental = domain_probabilities(
+            thresholds, loadings, pair_indices,
+            mental_resp_loading, pair_states
+        )
+        cardio = domain_probabilities(
+            thresholds, loadings, cardio_indices,
+            cardio_loading, cardio_states
+        )
+        cancer = phi(
+            (thresholds[3] + loadings[3] * nodes)
+            / math.sqrt(1.0 - loadings[3] ** 2)
+        )
+        cancer_patterns = np.where(
+            bits[None, :, 3] == 1,
+            cancer[:, None],
+            1.0 - cancer[:, None],
+        )
+        conditional = (
+            mental[:, pair_lookup]
+            * cardio[:, cardio_lookup]
+            * cancer_patterns
+        )
+        mass = weights @ conditional
+        mass = np.maximum(mass, 1e-300)
+        return mass / mass.sum()
+
+    # Dependence-grid prior: broad positive dependence, with substantial
+    # age heterogeneity. No sample size is invented from weighted percentages.
+    rho_grid = np.linspace(0.0, 0.68, 49)
+    hyper_grid = rho_grid.copy()
+    hyper_prior = np.exp(-0.5 * ((hyper_grid - 0.22) / 0.14) ** 2)
+    hyper_prior /= hyper_prior.sum()
+
+    # Columns index the common hypermean; rows index age-specific strength.
+    conditional_prior = np.exp(
+        -0.5 * ((rho_grid[:, None] - hyper_grid[None, :]) / 0.11) ** 2
+    )
+    conditional_prior /= conditional_prior.sum(axis=0, keepdims=True)
+
+    historical_likelihood = np.empty((3, len(rho_grid)))
+    for age in range(3):
+        modeled_any = np.array([
+            1.0 - joint_law(thresholds_old[age], rho)[0]
+            for rho in rho_grid
+        ])
+        discrepancy = (modeled_any - earlier[age, 6]) / 0.020
+        # Student-t, four degrees of freedom; scale is 2 percentage points.
+        log_likelihood = -2.5 * np.log1p(discrepancy ** 2 / 4.0)
+        log_likelihood -= log_likelihood.max()
+        historical_likelihood[age] = np.exp(log_likelihood)
+
+    evidence = historical_likelihood @ conditional_prior
+    log_hyperposterior = (
+        np.log(np.maximum(hyper_prior, 1e-300))
+        + np.log(np.maximum(evidence, 1e-300)).sum(axis=0)
+    )
+    log_hyperposterior -= log_hyperposterior.max()
+    hyperposterior = np.exp(log_hyperposterior)
+    hyperposterior /= hyperposterior.sum()
+
+    historical_posterior = np.empty_like(historical_likelihood)
+    for age in range(3):
+        conditional_posterior = (
+            conditional_prior
+            * historical_likelihood[age, :, None]
+            / np.maximum(evidence[age, None, :], 1e-300)
+        )
+        historical_posterior[age] = conditional_posterior @ hyperposterior
+
+    # A ten-year dependence-retention timescale is a transport assumption,
+    # not a claim supported by two cross-sectional summaries.
+    retention = math.exp(-years / 10.0)
+    transition_sd = 0.035 * math.sqrt(years / 2.0)
+    current_posterior = np.zeros_like(historical_posterior)
+
+    for age in range(3):
+        if years == 0:
+            current_posterior[age] = historical_posterior[age]
+            continue
+
+        # Integrate historical strength and its shared hypermean jointly.
+        for h, hypermean in enumerate(hyper_grid):
+            historical_given_h = (
+                conditional_prior[:, h]
+                * historical_likelihood[age]
+                / max(evidence[age, h], 1e-300)
+            )
+            centers = retention * rho_grid + (1.0 - retention) * hypermean
+            transition = np.exp(
+                -0.5 * (
+                    (rho_grid[:, None] - centers[None, :]) / transition_sd
+                ) ** 2
+            )
+            transition /= transition.sum(axis=0, keepdims=True)
+            current_posterior[age] += (
+                hyperposterior[h] * (transition @ historical_given_h)
+            )
+
+        current_posterior[age] /= current_posterior[age].sum()
+
+    masses = []
+    for age in range(3):
+        mass = np.zeros(64)
+        for weight, rho in zip(current_posterior[age], rho_grid):
+            mass += weight * joint_law(thresholds_now[age], rho)
+
+        # Remove small quadrature errors in current margins. The host's IPF
+        # therefore preserves this law up to its numerical tolerance.
+        mass = np.maximum(mass, 1e-15)
+        mass /= mass.sum()
+        for _ in range(400):
+            for item in range(6):
+                yes = bits[:, item] == 1
+                fitted = mass[yes].sum()
+                target = current[age, item]
+                mass[yes] *= target / fitted
+                mass[~yes] *= (1.0 - target) / (1.0 - fitted)
+            mass /= mass.sum()
+            if np.max(np.abs(mass @ bits - current[age])) < 1e-12:
+                break
+        masses.append(mass)
+
+    return pd.DataFrame({
+        "row_id": np.arange(192, dtype=np.int64),
+        "mass": np.concatenate(masses),
+    })

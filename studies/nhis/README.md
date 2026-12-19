@@ -17,7 +17,7 @@ A and B were requested. C and D test reuse. The survey-year comparisons describe
 
 ## What is recomputed?
 
-[score.py](score.py) takes [draw summaries](data/draws.csv), [selection decisions](data/choices.csv) and [measured estimates](data/measured.json). It averages three draws before computing errors and evaluates 44 paired contrasts with 20,000 bootstrap resamples. [replay.py](replay.py) verifies the 36 program rows, 144 cell summaries, contrasts and Figure 5 values. The prefix `i` denotes a matched control. `s` denotes selections averaged over two candidate orders. U is the expected error under uniform selection.
+[score.py](score.py) takes [draw summaries](data/draws.csv), [selection decisions](data/choices.csv) and [measured estimates](data/measured.json). It averages three draws before computing errors and evaluates 44 paired contrasts with 20,000 bootstrap resamples. [replay.py](replay.py) verifies the 36 program rows, 144 cell summaries, contrasts and the NHIS 2023 figure values. The prefix `i` denotes a matched control. `s` denotes selections averaged over two candidate orders. U is the expected error under uniform selection.
 
 The [exploratory decomposition](data/access_decomposition.csv) explains the **signed** gap for cost barriers. The prevalence of either barrier equals the sum of the two rates minus their overlap. Models that underestimate overlap can overestimate the rate of either barrier even if both marginal rates are close. The subgroup's signed gap of +2.23 percentage points differs from its mean absolute error of 2.42.
 

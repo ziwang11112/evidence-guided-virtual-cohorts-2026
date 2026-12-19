@@ -1,4 +1,4 @@
-"""Recreate the worked example in Figure 1 in memory, without a model API."""
+"""Recreate the worked example in Figure 4 in memory, without a model API."""
 
 import csv
 from contextlib import redirect_stdout

@@ -25,7 +25,7 @@ The same 18 programs show an apparent reversal when the threshold changes. The b
 
 ## Follow one decision
 
-The [evidence](prompts/evidence.txt) gives means and standard deviations by group. The [design request](prompts/S.txt) leaves the joint distribution open. In [VS12](programs/VS12.txt#L174-L191) the agent linked BMI and HDL through a shared factor with loadings 0.93 and −0.40. Neither source specified these values. The [worked example](TRACE.md) connects these choices to the measurements. The pooled screening estimates in Figure 1 differ from the mean absolute errors above because pooled percentages weight people equally.
+The [evidence](prompts/evidence.txt) gives means and standard deviations by group. The [design request](prompts/S.txt) leaves the joint distribution open. In [VS12](programs/VS12.txt#L174-L191) the agent linked BMI and HDL through a shared factor with loadings 0.93 and −0.40. Neither source specified these values. The [worked example](TRACE.md) connects these choices to the measurements. The pooled screening estimates in Figure 4 differ from the mean absolute errors above because pooled percentages weight people equally.
 
 ## Study design and files
 

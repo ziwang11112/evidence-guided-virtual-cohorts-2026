@@ -65,7 +65,7 @@ class Controls(unittest.TestCase):
         listing = (ROOT / "studies/nhanes/programs/VS12.txt").read_text(encoding="utf-8")
         self.assertEqual(example.strip(), listing.strip())
 
-    def test_figure_two_candidates(self):
+    def test_design_figure_candidates(self):
         chart = json.loads((ROOT / "figures/inputs/agent_design.json").read_bytes())
         data = ROOT / "studies/adaptation/data"
         with (data / "selection.csv").open(encoding="utf-8-sig") as stream:

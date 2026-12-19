@@ -1,60 +1,67 @@
 # Scientific Agents as Generative Model Designers for Biomedical Data Synthesis
 
-[Worked example](examples/README.md) · [Paper to code](docs/replication.md) · [NHANES](studies/nhanes/) · [Model adaptation](studies/adaptation/) · [NHIS](studies/nhis/)
+[Key results](key_results.py) · [Four surveys](studies/factorial/README.md) · [60-field example](examples/README.md) · [Paper to code](docs/replication.md) · [Figure guide](figures/README.md)
 
-A survey can tell us how many adults have high blood pressure and how many have low HDL without telling us how often they are the **same people**. Can an agent decide how to pair the measurements well enough to estimate who meets a screening rule?
+**How many people have both high blood pressure and diabetes?** A study may report how common each condition is without saying how often they occur together. We ask a scientific agent to choose which variables to link, specify the strength of those links and write a sampling program. We then apply the same medical analysis to synthetic and observed records.
 
-This repository lets you inspect those decisions, generate a 60-field synthetic table and check the medical analyses against a later survey. **No patient files, model credentials or network access are needed after installation.**
+![The agent turns study summaries into a joint model. With medical descriptions it groups blood pressure, glucose and heart history under a shared factor.](docs/figures/framework.png)
 
-![Three model designs with the same evidence. A retuned factor model has the lowest screening error. Rank swaps have the lowest regression error.](docs/agent-design.png)
+*Figure 1 · The same numbers, two models.* In this HINTS example, both programs received 39 percentages. For adults aged 45–64, the estimated share reporting both high blood pressure and diabetes or high blood sugar rose from **11.45%** with item IDs to **13.62%** with medical descriptions. The weighted survey estimate was **15.00%**. Inspect the [ID program](studies/factorial/masked.txt), [description program](studies/factorial/named.txt) and [counts behind the figure](studies/factorial/hints_figure1_counts.csv).
 
-*Figure 2. One draft, three candidate programs. The agent chose the retuned model under both priorities. The example was selected after scoring. The [selection replay](studies/adaptation/) covers all 12 drafts, including the failed proposal.*
+## Reproduce the main results
 
-## Quick start
+From the repository root, run this command with Python 3.12. It reads aggregate files using only the standard library. No patient records, API keys or network access are needed.
 
-From the repository root, in a fresh Python 3.12 environment, run
+```sh
+python -B key_results.py
+```
+
+| Analysis | Comparison | Mean absolute error |
+|---|---|---:|
+| HINTS · prevalence of pairs | Item IDs → medical descriptions | 0.910 → **0.614** pp |
+| NHANES · at least three of four findings | Independent → joint sampling | 5.98 → **2.29** pp |
+| NHANES · at least two of four findings | Independent → joint sampling | **2.61** → 4.56 pp |
+| NHANES · 24 standardized coefficients | Independent → joint model | 0.079 → **0.041** |
+
+Lower error means closer agreement with survey estimates. **pp** denotes percentage points. The two studies test different questions.
+
+## Which conditions occur together?
+
+Across **96 programs** in four US surveys, we varied access to medical descriptions independently of the freedom to choose a model family. All four surveys showed lower average error for pairs with descriptions. HINTS was reserved for evaluation of the joint estimates. There, medical descriptions reduced mean absolute error by **32.5%**.
+
+![In HINTS, descriptions improve 11 of 15 pairs. Reallocating the same overlap among pairs nearly removes the benefit in all four surveys.](docs/figures/pairing.png)
+
+*Figure 3 · Where the improvement comes from.* The left panel shows which pairs improved. On the right, the comparison preserves the frequency of each condition and the distribution of condition counts within each program. Redistributing overlap among pairs reduced the HINTS advantage from **0.295 to 0.004 pp**.
+
+[Four-survey contrasts (Figure 2)](docs/figures/effects.png) · [Design and scoring](studies/factorial/README.md) · [Scores for all 96 programs](studies/factorial/scores.csv)
+
+## What changes when the screening rule changes?
+
+For NHANES, 18 programs each generated three tables of 4,172 adults with 60 fields, giving **225,288 synthetic records**. We compared the agent's joint models with independence at the same synthetic risk frequencies within each age and sex group. All 18 programs were closer to the survey for the stricter rule. All 18 were farther away for the broader rule.
+
+![NHANES screening. Modeling dependence improves estimates at three findings. At two, the starting frequencies can reverse the comparison.](docs/figures/screening.png)
+
+*Figure 4 · Screening results.* Thin lines in panel B show individual programs. Panel D shows how an underestimate of the starting rate can offset a correctly predicted decrease in eligibility.
+
+Follow the worked example from [study summaries](studies/nhanes/prompts/evidence.txt) to the [agent's program](examples/vs12.py), [analysis code](studies/nhanes/scoring.py) and [results](examples/README.md). The example generates synthetic records in memory and checks each draw against archived statistics.
+
+## Run the full package
+
+Use a fresh Python 3.12 environment. The first command installs the dependencies. The remaining commands run offline.
 
 ```sh
 python -m pip install -r requirements.txt
-python -B examples/screening.py
+python -B -m unittest discover -s tests -v
 python -B reproduce.py --all
 ```
 
-The example runs one reviewed sampling program three times, keeping the synthetic rows in memory. It checks 118 statistics per draw against the archived outputs. The full command also verifies file hashes, recalculates the three main experiments and renders five result figures in `outputs/`. To replay the aggregate comparisons alone, install NumPy and run `python -B reproduce.py`.
-
-## What changes when the same values are paired differently?
-
-The control starts with **each program's own generated values** within age and sex groups. It removes the relationship being tested and keeps the reference sample fixed. Lower mean absolute error is better. Read across a row, since the endpoints have different units.
-
-| Analysis | Matched control | Joint model | Programs with lower error |
-|---|---:|---:|---:|
-| NHANES · at least three of four screening criteria | 5.98 pp | **2.29 pp** | 18/18 |
-| NHANES · at least two of the same criteria | **2.61 pp** | 4.56 pp | 0/18 |
-| NHANES · 24 standardized regression coefficients | 0.079 | **0.041** | 18/18 |
-| NHIS · two or more chronic conditions | 2.95 pp | **0.89 pp** | 12/12 |
-| NHIS · cost barrier among adults with multiple conditions | **1.48 pp** | 2.42 pp | 3/12 |
-
-*pp = percentage points. Each program contributes one comparison per row after averaging three draws. The NHIS cost control keeps the two cost responses together. Measured estimates describe unweighted complete cases.*
-
-Changing the screening threshold reversed the result even though the tables stayed the same. Under independent assignment, errors for exactly two and at least three criteria often canceled. [Reproduce the decomposition](studies/nhanes/replay.py).
-
-## Which decisions did the agent make?
-
-1. **Write a sampler.** Compare the [summary evidence](studies/nhanes/prompts/evidence.txt) with the [actual program](examples/vs12.py). The agent chose the distribution families, latent structure and strengths of the links.
-2. **Edit a draft.** Keeping evidence and questions fixed, prioritizing regression over equal priority lowered regression error in 10 of 12 drafts.
-3. **Choose among programs.** When the priority switched between screening and regression, the agent kept its selection in 21 of 24 comparisons. [Inspect the decisions](studies/adaptation/data/choices.csv).
-
-These comparisons test particular modeled relationships and decisions. They do not rank the agent against a human statistician. The paper uses independent sessions of one model in the main experiments.
-
-## Repository guide
-
-| Directory | Start here |
+| To inspect | Run from the repository root |
 |---|---|
-| [examples](examples/) | In-memory generation and analysis of the program in Figure 1 |
-| [studies/nhanes](studies/nhanes/) | Evidence, prompts, 36 source listings, draw summaries and matched controls |
-| [studies/adaptation](studies/adaptation/) | Edit and selection comparisons, priority prompts and sensitivity checks |
-| [studies/nhis](studies/nhis/) | Independent survey task, cost overlap analysis and optional local CDC verification |
-| [figures](figures/) | Plotting code and aggregate inputs for Figures 2–5 and 10 |
-| [tests](tests/) | Independent small examples and cross-checks against the figures |
+| Table 2, effects of descriptions and model family, and sensitivity to omitting a pair | `python -B studies/factorial/reproduce.py` |
+| The complete 60-field sampling example | `python -B examples/screening.py` |
+| Screening and adjusted regressions across all 18 programs | `python -B studies/nhanes/replay.py` |
+| Reusable cardiac model with 64 response patterns per age group | `python -B studies/reuse/cardiac.py` |
 
-The [replication guide](docs/replication.md) explains which results are regenerated from a program and which start from archived statistics. The release excludes patient records, generated rows, provider logs and third-party publications. Synthetic records illustrate analysis assumptions. They cannot establish an individual's medical history or guide care.
+The [replication guide](docs/replication.md) maps the analyses to their inputs, including the [model adaptation](studies/adaptation/README.md), [NHIS](studies/nhis/README.md) and [program reuse](studies/reuse/README.md) studies. The full command verifies file hashes and writes replay outputs and portable plots to `outputs/`.
+
+**Scope.** The four-survey replay recomputes contrasts from saved scores. The worked examples execute archived sampling programs locally. Neither step calls a language model. The package excludes participant records, synthetic rows, provider logs and credentials. The results describe groups and do not establish an individual's medical history.

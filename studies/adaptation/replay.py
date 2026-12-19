@@ -183,7 +183,7 @@ def selection(target):
     require(len(different) == 7 and robust == {2, 3}, "Leave-one-seed-out check")
     print(f"  Identical choices across A and B in {same}/24 draft-order pairs")
     print(f"  Different hindsight winners in {len(different)}/12 sets, {len(robust)}/12 after every omission")
-    print("  Draft 3 (Figure 2)             clustering      regression")
+    print("  Draft 3 (example)             clustering      regression")
     for c in menus[3]:
         a, b = errors[3, c]
         print(f"    {c}                             {a:.2f}          {b:.4f}")
