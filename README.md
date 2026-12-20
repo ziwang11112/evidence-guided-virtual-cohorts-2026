@@ -1,16 +1,18 @@
 # Scientific Agents as Generative Model Designers for Biomedical Data Synthesis
 
-**[Open the replication repository](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact)** · [Download code and data](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/archive/refs/heads/kdd-artifact.zip) · [View the verified run](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/actions/runs/50567530112)
+**[Open the replication repository](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact)** · [Download code and data](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/archive/refs/heads/kdd-artifact.zip) · [View the verified run](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/actions/runs/50568889052)
 
 How should a scientific agent pair measurements when studies report them separately? Our experiments follow a modeling decision from survey summaries and published evidence to an executable sampler, then test whether the relationship helps answer a medical question.
 
-![A single draft edited into three candidate models for screening and regression](https://raw.githubusercontent.com/ziwang11112/evidence-guided-virtual-cohorts-2026/cfb50c064166dd273262be8ecdf338e4642f5729/docs/agent-design.png)
+![A single draft edited into three candidate models for screening and regression](https://raw.githubusercontent.com/ziwang11112/evidence-guided-virtual-cohorts-2026/4adb875f80f61f34e1e74b9be0aa7568d15c9698/docs/agent-design.png)
 
 *The same evidence led to three candidate programs. In this example the retuned factors gave the closest screening estimate, while the rank swaps gave the closest regression estimates.*
 
-### Synthetic data for the main studies
+### Synthetic data and independent checks
 
-The [data guide](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic) provides **558 complete synthetic tables** across three experiments, with sampling seeds, checksums and offline analysis scripts. The 186 programs each produced three draws. The resulting 45,585,288 simulated rows include no original survey records.
+The [data guide](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic) covers **1,425 compressed CSV files** with 75,684,702 simulated rows, including repeated draws. The [inventory](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/kdd-artifact/synthetic/inventory.csv) records checksums and failed outputs. Of the 1,425 files, 1,377 are distinct by decompressed content. These counts describe simulations. No original survey or patient records are distributed.
+
+[Full package](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/archive/4adb875f80f61f34e1e74b9be0aa7568d15c9698.zip) · [Smaller package with 558 core tables](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/archive/cfb50c064166dd273262be8ecdf338e4642f5729.zip)
 
 | Experiment | Tables | Resources |
 |---|---:|---|
@@ -18,7 +20,7 @@ The [data guide](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-
 | Correct, hidden or reassigned descriptions | 216 | [Label experiment](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/labels) · [Figure 3](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/studies/mechanism) |
 | NHANES screening and regression | 54 | [60-field dictionary](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/kdd-artifact/synthetic/nhanes/nhanes_60_fields.csv) · [Data](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/nhanes) |
 
-The [release notes](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/kdd-artifact/synthetic/USE.md) describe permitted uses, survey sources, uncertainty and privacy limitations. The package retains all final draws, including implausible simulated values.
+Additional experiments include [NHANES model editing and selection](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/adaptation), [NHIS access to care](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/access), [program reuse](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/reuse), [earlier survey models](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/earlier), [body composition](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/body), [metabolic screening](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/metabolic), [hospital admissions](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/hospital) and [follow-up visits](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/synthetic/visits). The [release notes](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/kdd-artifact/synthetic/USE.md) describe permitted uses, survey sources, uncertainty and privacy limitations. The package retains all final draws, including implausible simulated values.
 
 ### Run the paper's main experiments
 
@@ -38,7 +40,7 @@ python -B reproduce.py --all
 | Does a different research priority change the model? | [Editing and selection](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/studies/adaptation) |
 | How well do the records represent access to care? | [NHIS analysis](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/kdd-artifact/studies/nhis) |
 
-The [replication guide](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/kdd-artifact/docs/replication.md) distinguishes the executable example from aggregate replays. No model key or participant records are needed. [Fixed replication snapshot](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/cfb50c064166dd273262be8ecdf338e4642f5729).
+The [replication guide](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/blob/kdd-artifact/docs/replication.md) distinguishes the executable example from aggregate replays. No model key or participant records are needed. [Fixed replication snapshot](https://github.com/ziwang11112/evidence-guided-virtual-cohorts-2026/tree/4adb875f80f61f34e1e74b9be0aa7568d15c9698).
 
 ---
 
