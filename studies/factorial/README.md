@@ -1,5 +1,7 @@
 # Four-arm survey analysis
 
+[Complete synthetic tables and field guide](../../synthetic/README.md). The main survey experiment includes 288 complete draws. See the separate label experiment for the follow-up.
+
 Run the following command from this directory with Python 3.8 or later.
 
 ```sh

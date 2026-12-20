@@ -1,5 +1,7 @@
 # NHANES • 60 survey fields from aggregate evidence
 
+[Complete synthetic tables and field guide](../../synthetic/nhanes/README.md). The 54 final tables are available for direct analysis. The verification script scores the unaltered files, including implausible values.
+
 If a study invites adults who meet at least three of four criteria for follow-up, how much does it matter which measurements belong to the same person? Each program has its own comparison. We keep its four marker rates within each age and sex group, vary which markers occur together and repeat the analysis.
 
 ## Run the comparison

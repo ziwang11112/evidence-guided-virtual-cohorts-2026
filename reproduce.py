@@ -27,8 +27,8 @@ def run(script):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--example", action="store_true", help="Also regenerate the screening and cardiac examples")
-    parser.add_argument("--figures", action="store_true", help="Also render the eleven plots to outputs/")
-    parser.add_argument("--all", action="store_true", help="Include both optional steps")
+    parser.add_argument("--figures", action="store_true", help="Also render the twelve plots to outputs/")
+    parser.add_argument("--all", action="store_true", help="Run all replays, including synthetic rows and figures")
     args = parser.parse_args()
     if not __debug__:
         raise SystemExit("Run with Python assertions enabled.")
@@ -36,6 +36,9 @@ def main():
     run("key_results.py")
     for task in ("factorial/reproduce", "nhanes/check_scoring", "nhanes/replay", "adaptation/replay", "nhis/replay", "reuse/replay", "reuse/check_placement"):
         run(f"studies/{task}.py")
+    if args.all:
+        run("synthetic/verify_rows.py")
+        run("synthetic/verify_labels.py")
     if args.example or args.all:
         run("examples/screening.py")
         run("studies/reuse/cardiac.py")
@@ -43,11 +46,12 @@ def main():
         run("studies/factorial/plots.py")
         for figure in ("plot_agent_design", "plot", "plot_nhis", "plot_selection", "plot_reuse", "plot_placement", "plot_cardiac"):
             run(f"figures/{figure}.py")
-        for name in ("decision", "effects", "allocation", "agent_design", "clustering", "associations", "nhis", "selection", "reuse", "placement", "cardiac"):
+        run("studies/mechanism/plot.py")
+        for name in ("mechanism", "decision", "effects", "allocation", "agent_design", "clustering", "associations", "nhis", "selection", "reuse", "placement", "cardiac"):
             for ext in ("pdf", "png"):
                 if (ROOT / "outputs" / f"{name}.{ext}").stat().st_size < 500:
                     raise ValueError(f"Invalid figure file: {name}.{ext}")
-        print("Rendered eleven plots in outputs/.")
+        print("Rendered twelve plots in outputs/.")
     print("\nReplication complete.")
 
 
