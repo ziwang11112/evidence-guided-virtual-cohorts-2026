@@ -1,5 +1,7 @@
 # Choosing and reusing programs in 2024
 
+[Complete simulations, their manifest and row verification](../../synthetic/reuse/README.md) are available separately from the aggregate analysis below.
+
 Can the same program estimate how often two conditions co-occur and how many people report several conditions? The 2024 studies ask both questions with six binary responses in three age groups per survey.
 
 ## Replay

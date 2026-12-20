@@ -10,7 +10,7 @@
 
 ## Download and check the simulations
 
-The [data guide](synthetic/README.md) links **558 complete synthetic tables**, the field dictionaries, model files and two manifests. They cover 186 final programs across three experiments. Download the entire snapshot to run all checks. [Sources and use conditions](synthetic/USE.md) describe the survey inputs and release boundaries.
+The [data guide](synthetic/README.md) links **1,425 compressed CSV files**, field dictionaries and offline checks. Of these, 558 tables cover the three primary experiments from 186 programs. The remaining 867 files document additional studies, including the 60-field model comparisons and the four medical applications. The [inventory](synthetic/inventory.csv) also lists failed body composition outputs for inspection. Download the entire snapshot to run all checks. [Sources and use conditions](synthetic/USE.md) describe the survey inputs and release boundaries.
 
 ## Reproduce the main results
 

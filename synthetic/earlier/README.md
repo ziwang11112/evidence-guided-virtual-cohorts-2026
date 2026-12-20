@@ -1,0 +1,9 @@
+# Earlier adult and pediatric experiments
+
+These 90 files are the three final simulated draws for each of 12 agent programs and three controls in each survey. There are 72 distinct frozen arrays. Programs can assign identical probabilities and share seeds. We store each common BRFSS control once per seed for use with both requests.
+
+Both requests included medical descriptions. B named the analyses. D also invited the agent to consider variation in the associations between specific problems. BRFSS ran D as a separate panel, originally numbered B1 through B6 within its own folder. Here D1 through D6 identify that panel. The controls were independent responses, a one-factor Gaussian model and a maximum entropy model. The latter two use the earlier share with any positive response in each age band. These labels differ from the four-arm design in the main study.
+
+The six [fields](../survey_fields.csv) and age bands follow the main experiment. BRFSS concerns functional difficulties in 2023 and draws on 2016 summaries. NSCH concerns current health conditions in children in 2023 and draws on 2022 summaries. The generators received rates for individual items in 2023, with no observed individuals. No individuals can be tracked across files. For source terms see the [use notes](../USE.md).
+
+The [manifest](manifest.csv) describes the complete draws including their archived array hashes. Each contains 30,000 synthetic records per age band. The [scores](scores.csv) give mean absolute errors in percentage points versus the same [2023 reference percentages](../survey_references.csv) as the four-arm study. Pair error averages 15 pairs in three age bands. Each count threshold is scored separately. Run `python -B synthetic/earlier/verify_earlier.py` from the package root to verify the rows and recalculate these errors.

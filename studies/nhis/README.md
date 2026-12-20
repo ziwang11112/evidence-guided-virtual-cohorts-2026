@@ -1,5 +1,7 @@
 # Multiple conditions and access to care
 
+[Complete simulations, their manifest and row verification](../../synthetic/access/README.md) are available separately from the aggregate analysis below.
+
 Run `python -B studies/nhis/replay.py` from the repository root. NumPy is the only dependency for this replay.
 
 We gave the agent [2022 summaries and published evidence](data/evidence.txt) and the 2023 target size. The 2022 sample contained 26,014 complete interviews and the 2023 reference contained 27,525. Age, sex and categorical coding are documented in [schema.json](data/schema.json). [Prompt templates](prompts.json) show the draft, edit, priority and choice instructions. The brace placeholder in BASE denotes the evidence text.

@@ -1,5 +1,7 @@
 # When does the requested analysis change the model?
 
+[Complete simulations, their manifest and row verification](../../synthetic/adaptation/README.md) are available separately from the aggregate analysis below.
+
 These experiments start from the **same 12 initial programs** for a 60-field NHANES table. One experiment asks the agent to edit each program. The other asks it to choose among finished candidates. The two experiments differ in several design details, so compare priorities **within** each experiment.
 
 Run from this directory with Python and NumPy. The replay reads aggregate results, makes no model calls and writes no files.

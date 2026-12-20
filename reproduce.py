@@ -19,9 +19,9 @@ def verify():
     print(f"Verified {len(expected)} files.", flush=True)
 
 
-def run(script):
+def run(script, *options):
     print(f"\n== {script} ==", flush=True)
-    subprocess.run([sys.executable, "-B", str(ROOT / script)], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, "-B", str(ROOT / script), *options], cwd=ROOT, check=True)
 
 
 def main():
@@ -39,6 +39,14 @@ def main():
     if args.all:
         run("synthetic/verify_rows.py")
         run("synthetic/verify_labels.py")
+        run("synthetic/earlier/verify_earlier.py")
+        run("synthetic/reuse/replay_draws.py")
+        run("synthetic/access/verify_access.py")
+        run("synthetic/adaptation/verify.py", "--rows")
+        run("synthetic/body/verify.py", "--rows")
+        run("synthetic/visits/verify.py", "--rows")
+        run("synthetic/hospital/verify.py")
+        run("synthetic/metabolic/verify.py")
     if args.example or args.all:
         run("examples/screening.py")
         run("studies/reuse/cardiac.py")

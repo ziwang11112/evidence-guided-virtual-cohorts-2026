@@ -1,6 +1,6 @@
 # Paper to code
 
-[Complete synthetic tables and field guide](../synthetic/README.md). The full replay verifies all 558 compressed CSV files, reconstructs survey draws, and recomputes NHANES screening and regression statistics.
+[Complete synthetic tables and field guide](../synthetic/README.md). The full replay verifies all 1,425 compressed CSV files, reconstructs survey draws, and recomputes NHANES screening and regression statistics.
 
 Run `python -B key_results.py` from the package root to check the main estimates using only the Python standard library. Each of the [four surveys](../studies/factorial/README.md) contributes six matched blocks. The [NHANES comparison](../studies/nhanes/README.md) averages three draws per program before computing absolute errors. The [paper figures](../figures/README.md) show the comparisons at their original scales.
 
@@ -39,7 +39,7 @@ A single command, `python -B reproduce.py --all`, verifies checksums, checks the
 
 The main experiments used separate sessions of GPT-6.1 Sol. Investigators chose fields, assembled input summaries and specified the evaluation rules. The model saw no evaluation rows. Older NHANES experiments had already used those cycles. The NHIS 2023 questions and code were fixed before opening the later-year analysis. NHANES and the earlier NHIS study report unweighted complete-case results. The separate 2024 comparisons normalize survey weights within age groups and give these groups equal weight when calculating error.
 
-This package covers the earlier NHANES and NHIS core studies and the three 2024 selection studies. The two executable examples rerun recorded programs VS12 and 1X. Replays begin with aggregate statistics and model decisions, with a separate optional local verification of the NHIS 2023 reference. New model calls, unrestricted code execution and original participant records are outside this package. Earlier adult and pediatric link-placement experiments, the other medical case studies and additional sensitivity analyses are outside this automated replay.
+This package covers the earlier NHANES and NHIS core studies and the three 2024 selection studies. The two executable examples rerun recorded programs VS12 and 1X. Replays begin with aggregate statistics and model decisions, with a separate optional local verification of the NHIS 2023 reference. New model calls, unrestricted code execution and original participant records are outside this package. Additional checks score the earlier adult and pediatric tables and selected outcomes in the four medical applications. See the study-specific guides for the tests and estimands included in each replay.
 
 ## Files and provenance
 

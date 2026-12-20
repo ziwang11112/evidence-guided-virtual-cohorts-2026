@@ -1,0 +1,13 @@
+# Four simulated visits in two study groups
+
+The [manifest](manifest.csv) covers 18 final programs with three draws each. Every draw contains 28 synthetic exercise and 28 synthetic control profiles. Each profile has a group and nine outcomes at four visits. The [dictionary](fields.csv) documents all fields. The 3,024 simulations across runs do not enlarge the original sample.
+
+**Source.** [Xiao et al. (2023), PLOS ONE 18:e0282405](https://doi.org/10.1371/journal.pone.0282405), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Generators used the study design, published group summaries in Table 2 and [S2 variable definitions](https://doi.org/10.1371/journal.pone.0282405.s008). They received no individual measurements, covariates or identifiers. Independent reference calculations used the [S1 study data](https://doi.org/10.1371/journal.pone.0282405.s007). Neither supplemental file is included.
+
+We recoded the simulated groups as 0 control and 1 exercise. RSES denotes the self-esteem scale listed as BSES in Table 2. The final digit labels visits from baseline through one session, week 4 and week 8. The agent supplied the within-person relationships. R requested a table, S added design and checking instructions and T also named the analysis of change variability. All 54 draws passed the specified checks.
+
+**Reported analyses.** For each outcome and arm, compare the sample standard deviation of change from baseline to week 8, using the published baseline standard deviation as the unit. Independence gives the square root of the sum of the two visit variances. Mean errors were 0.795 under independence, 0.195 for joint models and 0.281 for fixed ranks.
+
+For wall distance and Timed Up and Go we also estimated the share strictly below baseline at both weeks 4 and 8. The independence control multiplies the proportions below each baseline at the two visits, then averages over baselines. Errors were 17.51, 9.67 and 6.66 percentage points respectively. Both analyses average estimates across seeds before measuring error and give equal weight to each endpoint and program. These are descriptive comparisons in two communities. A lower measured value need not imply clinical improvement.
+
+Run `python -B verify.py` here with NumPy and pandas to replay [archived statistics](statistics.csv) against the [aggregate reference](reference.csv). With the optional data directory, `python -B verify.py --rows` verifies both hashes and recalculates 3,564 statistics. The small reference groups warrant particular care. Do not identify or link individuals. No formal privacy protection or clinical suitability is claimed.
